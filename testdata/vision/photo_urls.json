@@ -1,0 +1,191 @@
+{
+  "description": "届いた写真（photo_proposal）の画像の URL と元のページの URL を受け付けるか。サーバー（services/vision の domain/photo_url.py）・アプリ（apps/vision の lib/photoUrl.ts）・ネイティブ（modules/vision-nudge の PhotoUrl.kt）の3つで同じ結果にする。名前を引いた先の IP は、ネイティブが取りに行くときに確かめる",
+  "max_length": 2000,
+  "cases": [
+    {
+      "url": "https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?w=1600&q=80",
+      "ok": true,
+      "note": "Unsplash の画像の直リンク"
+    },
+    {
+      "url": "https://images.pexels.com/photos/1108099/pexels-photo-1108099.jpeg",
+      "ok": true,
+      "note": "Pexels"
+    },
+    {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/a/a9/Example.jpg",
+      "ok": true,
+      "note": "Wikimedia Commons"
+    },
+    {
+      "url": "https://live.staticflickr.com:443/65535/1_2.jpg",
+      "ok": true,
+      "note": "443 は書いてもよい"
+    },
+    {
+      "url": "https://cdn.example.com./a.png",
+      "ok": true,
+      "note": "末尾の点"
+    },
+    {
+      "url": "http://images.unsplash.com/a.jpg",
+      "ok": false,
+      "note": "http は断る"
+    },
+    {
+      "url": "HTTPS://images.unsplash.com/a.jpg",
+      "ok": false,
+      "note": "スキームは小文字の https だけ"
+    },
+    {
+      "url": "ftp://example.com/a.jpg",
+      "ok": false,
+      "note": "ftp"
+    },
+    {
+      "url": "data:image/png;base64,AAAA",
+      "ok": false,
+      "note": "data"
+    },
+    {
+      "url": "file:///etc/passwd",
+      "ok": false,
+      "note": "file"
+    },
+    {
+      "url": "javascript:alert(1)",
+      "ok": false,
+      "note": "javascript"
+    },
+    {
+      "url": "content://com.ykitaza.vision/a.jpg",
+      "ok": false,
+      "note": "content"
+    },
+    {
+      "url": "https://user:pass@images.unsplash.com/a.jpg",
+      "ok": false,
+      "note": "ユーザー情報"
+    },
+    {
+      "url": "https://token@images.unsplash.com/a.jpg",
+      "ok": false,
+      "note": "ユーザー名だけ"
+    },
+    {
+      "url": "https://images.unsplash.com:8443/a.jpg",
+      "ok": false,
+      "note": "443 以外のポート"
+    },
+    {
+      "url": "https://127.0.0.1/a.jpg",
+      "ok": false,
+      "note": "ループバック"
+    },
+    {
+      "url": "https://10.0.0.1/a.jpg",
+      "ok": false,
+      "note": "プライベートの IPv4"
+    },
+    {
+      "url": "https://169.254.169.254/latest/meta-data",
+      "ok": false,
+      "note": "メタデータの IP"
+    },
+    {
+      "url": "https://[::1]/a.jpg",
+      "ok": false,
+      "note": "IPv6"
+    },
+    {
+      "url": "https://2130706433/a.jpg",
+      "ok": false,
+      "note": "10 進の IP"
+    },
+    {
+      "url": "https://0x7f000001/a.jpg",
+      "ok": false,
+      "note": "16 進の IP"
+    },
+    {
+      "url": "https://0177.0.0.1/a.jpg",
+      "ok": false,
+      "note": "8 進の IP"
+    },
+    {
+      "url": "https://localhost/a.jpg",
+      "ok": false,
+      "note": "localhost"
+    },
+    {
+      "url": "https://foo.localhost/a.jpg",
+      "ok": false,
+      "note": ".localhost"
+    },
+    {
+      "url": "https://printer.local/a.jpg",
+      "ok": false,
+      "note": ".local"
+    },
+    {
+      "url": "https://metadata.google.internal/a",
+      "ok": false,
+      "note": ".internal"
+    },
+    {
+      "url": "https://router.home.arpa/a.jpg",
+      "ok": false,
+      "note": ".home.arpa"
+    },
+    {
+      "url": "https://intranet/a.jpg",
+      "ok": false,
+      "note": "点のない名前"
+    },
+    {
+      "url": "https://images.unsplash.com/a b.jpg",
+      "ok": false,
+      "note": "空白"
+    },
+    {
+      "url": "https://images.unsplash.com/a\\b.jpg",
+      "ok": false,
+      "note": "バックスラッシュ"
+    },
+    {
+      "url": "https://images.unsplash.com/a\nb.jpg",
+      "ok": false,
+      "note": "改行"
+    },
+    {
+      "url": "https:///a.jpg",
+      "ok": false,
+      "note": "ホストがない"
+    },
+    {
+      "url": "https://exa_mple.com/a.jpg",
+      "ok": false,
+      "note": "ホストに使えない文字"
+    },
+    {
+      "url": "https://例え.jp/a.jpg",
+      "ok": false,
+      "note": "Unicode のホストは punycode（xn--）で"
+    },
+    {
+      "url": "https://xn--r8jz45g.jp/a.jpg",
+      "ok": true,
+      "note": "punycode のホスト"
+    },
+    {
+      "url": "",
+      "ok": false,
+      "note": "空"
+    },
+    {
+      "url": "https://images.unsplash.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "ok": false,
+      "note": "2000 文字を超える"
+    }
+  ]
+}

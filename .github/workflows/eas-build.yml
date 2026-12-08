@@ -1,0 +1,86 @@
+name: eas-build
+
+# Pixel に入れる APK を、EAS Build（preview のプロファイル）で作る（apps/karada/docs/eas.md、なりたい自分は apps/vision/README.md）。
+# ネイティブの変更（ライブラリの追加、SDK を上げる）のあとに、手動で動かす（main だけ）。作るアプリを選ぶ（既定は KARADA）
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: 作るアプリ
+        type: choice
+        options: [karada, vision]
+        default: karada
+
+# 初期の権限はなし。ジョブごとに必要なものだけを与える
+permissions: {}
+
+# ビルドは無料のプランで月の回数に限りがあるので、重ねて頼まない
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # EXPO_TOKEN は environment に置く。environment は main だけから使えるようにする
+    environment: expo
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: apps/${{ inputs.app || 'karada' }}
+    steps:
+      - name: EXPO_TOKEN があるかを確かめる
+        id: token
+        working-directory: .
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::notice::environment expo に EXPO_TOKEN がまだないので、ビルドを飛ばします（apps/karada/docs/eas.md）"
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - if: steps.token.outputs.ok == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # EAS のプロジェクト ID（app.json の extra.eas.projectId）がまだないアプリ（なりたい自分は、持ち主が eas init するまで）は飛ばす
+      - name: EAS のプロジェクトがあるかを確かめる
+        id: project
+        if: steps.token.outputs.ok == 'true'
+        run: |
+          if node -e "process.exit(require('./app.json').expo?.extra?.eas?.projectId ? 0 : 1)"; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::app.json に extra.eas.projectId がまだないので、ビルドを飛ばします（apps/vision/README.md の「EAS」）"
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      # トークンを使うジョブなので、キャッシュは使わない（main のキャッシュを、ほかのワークフローと共有しないため）
+      - if: steps.project.outputs.ok == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: apps/${{ inputs.app || 'karada' }}/.node-version
+
+      - if: steps.project.outputs.ok == 'true'
+        uses: expo/expo-github-action@5273c2136bd09c2a341fe3340d3e767ce5a13015 # 9.0.2
+        with:
+          eas-version: 27.5.0
+          eas-cache: false
+          packager: npm
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      # 依存の install script は動かさない（eas-update.yml と同じ理由）。
+      # ビルドそのものは EAS のサーバーで、依存を入れ直して行う
+      - if: steps.project.outputs.ok == 'true'
+        run: npm ci --ignore-scripts
+
+      # ビルドを頼んだら終わる（--no-wait）。進み具合と APK の URL は、出力に出る Expo のページで見る
+      - if: steps.project.outputs.ok == 'true'
+        run: eas build --profile preview --platform android --non-interactive --no-wait

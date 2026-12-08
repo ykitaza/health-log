@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  受け取るのは画面の切り替わり（typeWindowStateChanged）だけで、使うのは event.packageName と、窓が Activity かを見るための event.className だけ。
+  canRetrieveWindowContent="false" で、画面の中身（文字・ボタン）は読めない。
+  notificationTimeout="0"：まとめると最後の1つだけが届き、入ったときの Activity の切り替わりが、あとの部品の切り替わりで消えることがある。
+  packageNames は書かない：サービスがつながったときと設定が変わったときに、setServiceInfo() で
+  登録したアプリ・ホームアプリ・このアプリに絞る（NudgeAccessibilityService.applyServiceInfo）
+-->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+  android:accessibilityEventTypes="typeWindowStateChanged"
+  android:accessibilityFeedbackType="feedbackGeneric"
+  android:accessibilityFlags="flagDefault"
+  android:canRetrieveWindowContent="false"
+  android:description="@string/vision_nudge_accessibility_description"
+  android:notificationTimeout="0" />

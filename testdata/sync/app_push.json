@@ -1,0 +1,385 @@
+{
+  "description": "アプリで記録した筋トレ・種目・体組成・設定・フェーズと、Health Connect から取り込んだ体重・睡眠・心拍の日のまとめ・歩数の日の合計を送る本文（apps/karada/db/__tests__/sync-shared.test.ts が作る）。services/training/tests/test_app_sync.py が change_id を UUID にして本物の API に送り、MCP のツールから見えることを確かめる。",
+  "pushes": [
+    {
+      "device_id": "<device_id>",
+      "changes": [
+        {
+          "change_id": "<change_id>",
+          "entity_type": "workout_entry",
+          "entity_id": "id-1",
+          "op": "create",
+          "changed_at": "2026-11-08T03:00:00.000Z",
+          "origin": "app",
+          "fields": {
+            "date": "2026-11-08",
+            "exercise_id": "d41c7096-c246-4dfa-945a-e1cb329977a6",
+            "sort_order": 0
+          }
+        },
+        {
+          "change_id": "<change_id>",
+          "entity_type": "workout_set",
+          "entity_id": "id-2",
+          "op": "create",
+          "changed_at": "2026-11-08T03:00:00.000Z",
+          "origin": "app",
+          "fields": {
+            "entry_id": "id-1",
+            "set_index": 0,
+            "weight_kg": 80,
+            "reps": 8,
+            "memo": "",
+            "done": true,
+            "warmup": false
+          }
+        },
+        {
+          "change_id": "<change_id>",
+          "entity_type": "workout_set",
+          "entity_id": "id-3",
+          "op": "create",
+          "changed_at": "2026-11-08T03:00:00.000Z",
+          "origin": "app",
+          "fields": {
+            "entry_id": "id-1",
+            "set_index": 1,
+            "weight_kg": 82.5,
+            "reps": 6,
+            "memo": "最後は補助あり",
+            "done": false,
+            "warmup": false
+          }
+        },
+        {
+          "change_id": "<change_id>",
+          "entity_type": "workout_entry",
+          "entity_id": "id-4",
+          "op": "create",
+          "changed_at": "2026-11-08T03:00:00.000Z",
+          "origin": "app",
+          "fields": {
+            "date": "2026-11-08",
+            "exercise_id": "11080b36-79ce-4306-a099-c779ae4323b3",
+            "sort_order": 1
+          }
+        },
+        {
+          "change_id": "<change_id>",
+          "entity_type": "workout_set",
+          "entity_id": "id-5",
+          "op": "create",
+          "changed_at": "2026-11-08T03:00:00.000Z",
+          "origin": "app",
+          "fields": {
+            "entry_id": "id-4",
+            "set_index": 0,
+            "weight_kg": null,
+            "reps": 10,
+            "memo": "",
+            "done": true,
+            "warmup": false
+          }
+        },
+        {
+          "change_id": "<change_id>",
+          "entity_type": "exercise",
+          "entity_id": "11080b36-79ce-4306-a099-c779ae4323b3",
+          "op": "update",
+          "changed_at": "2026-11-08T03:00:00.000Z",
+          "origin": "app",
+          "fields": {
+            "secondary_part_ids": []
+          }
+        },
+        {
+          "change_id": "<change_id>",
+          "entity_type": "exercise",
+          "entity_id": "id-6",
+          "op": "create",
+          "changed_at": "2026-11-08T03:00:00.000Z",
+          "origin": "app",
+          "fields": {
+            "body_part_id": "4297851d-7332-40e6-9ad8-8e7c9aee7d2f",
+            "name": "ブルガリアンスクワット",
+            "record_type": "weight_reps",
+            "sort_order": 18,
+            "hidden": false,
+            "bodyweight_ratio": null,
+            "big3": null,
+            "form_video_url": "https://youtu.be/bss",
+            "secondary_part_ids": null
+          }
+        },
+        {
+          "change_id": "<change_id>",
+          "entity_type": "exercise",
+          "entity_id": "d41c7096-c246-4dfa-945a-e1cb329977a6",
+          "op": "update",
+          "changed_at": "2026-11-08T03:00:00.000Z",
+          "origin": "app",
+          "fields": {
+            "big3": "bench"
+          }
+        },
+        {
+          "change_id": "<change_id>",
+          "entity_type": "exercise",
+          "entity_id": "2b2e0dc4-c98d-4656-95f6-e9a21cf03004",
+          "op": "update",
+          "changed_at": "2026-11-08T03:00:00.000Z",
+          "origin": "app",
+          "fields": {
+            "big3": "deadlift"
+          }
+        },
+        {
+          "change_id": "<change_id>",
+          "entity_type": "exercise",
+          "entity_id": "id-6",
+          "op": "update",
+          "changed_at": "2026-11-08T03:00:00.000Z",
+          "origin": "app",
+          "fields": {
+            "big3": "squat"
+          }
+        },
+        {
+          "change_id": "<change_id>",
+          "entity_type": "workout_entry",
+          "entity_id": "id-7",
+          "op": "create",
+          "changed_at": "2026-11-08T03:00:00.000Z",
+          "origin": "app",
+          "fields": {
+            "date": "2026-11-08",
+            "exercise_id": "id-6",
+            "sort_order": 2
+          }
+        },
+        {
+          "change_id": "<change_id>",
+          "entity_type": "workout_set",
+          "entity_id": "id-8",
+          "op": "create",
+          "changed_at": "2026-11-08T03:00:00.000Z",
+          "origin": "app",
+          "fields": {
+            "entry_id": "id-7",
+            "set_index": 0,
+            "weight_kg": 20,
+            "reps": 12,
+            "memo": "",
+            "done": false,
+            "warmup": false
+          }
+        },
+        {
+          "change_id": "<change_id>",
+          "entity_type": "exercise",
+          "entity_id": "a902b077-031a-4de6-814b-9ffb69b96778",
+          "op": "update",
+          "changed_at": "2026-11-08T03:00:00.000Z",
+          "origin": "app",
+          "fields": {
+            "hidden": true
+          }
+        },
+        {
+          "change_id": "<change_id>",
+          "entity_type": "body_record",
+          "entity_id": "id-9",
+          "op": "create",
+          "changed_at": "2026-11-08T03:00:00.000Z",
+          "origin": "app",
+          "fields": {
+            "date": "2026-11-08",
+            "measured_at": "2026-11-08T03:00:00.000Z",
+            "weight_kg": 70.4,
+            "body_fat_pct": 18.2,
+            "lean_mass_kg": null,
+            "memo": "",
+            "source": "manual",
+            "external_id": null,
+            "origin_package": null
+          }
+        },
+        {
+          "change_id": "<change_id>",
+          "entity_type": "setting",
+          "entity_id": "weight_unit",
+          "op": "create",
+          "changed_at": "2026-11-08T03:00:00.000Z",
+          "origin": "app",
+          "fields": {
+            "value": "lb"
+          }
+        },
+        {
+          "change_id": "<change_id>",
+          "entity_type": "setting",
+          "entity_id": "height_cm",
+          "op": "create",
+          "changed_at": "2026-11-08T03:00:00.000Z",
+          "origin": "app",
+          "fields": {
+            "value": "172"
+          }
+        },
+        {
+          "change_id": "<change_id>",
+          "entity_type": "body_record",
+          "entity_id": "895acea1-ed30-5f10-943f-6ac4fc72fb0c",
+          "op": "create",
+          "changed_at": "2026-11-08T04:00:00.000Z",
+          "origin": "import",
+          "fields": {
+            "date": "2026-11-07",
+            "measured_at": "2026-11-06T22:00:00.000Z",
+            "weight_kg": 70.1,
+            "body_fat_pct": null,
+            "lean_mass_kg": null,
+            "memo": "",
+            "source": "health_connect",
+            "external_id": "hc-w1",
+            "origin_package": "com.example.scale"
+          }
+        },
+        {
+          "change_id": "<change_id>",
+          "entity_type": "body_record",
+          "entity_id": "0c05e812-dd6c-5f3b-9d58-a8d8833c3ec2",
+          "op": "create",
+          "changed_at": "2026-11-08T04:00:00.000Z",
+          "origin": "import",
+          "fields": {
+            "date": "2026-11-08",
+            "measured_at": "2026-11-08T03:30:00.000Z",
+            "weight_kg": 69.9,
+            "body_fat_pct": null,
+            "lean_mass_kg": null,
+            "memo": "",
+            "source": "health_connect",
+            "external_id": "hc-w2",
+            "origin_package": "com.example.scale"
+          }
+        },
+        {
+          "change_id": "<change_id>",
+          "entity_type": "sleep_session",
+          "entity_id": "65332d7a-6063-5935-8e50-547aa7d04eca",
+          "op": "create",
+          "changed_at": "2026-11-08T04:00:00.000Z",
+          "origin": "import",
+          "fields": {
+            "date": "2026-11-08",
+            "start_at": "2026-11-07T14:40:00.000Z",
+            "end_at": "2026-11-07T21:55:00.000Z",
+            "asleep_min": 420,
+            "awake_min": 15,
+            "source": "health_connect",
+            "external_id": "hc-s1",
+            "origin_package": "com.example.watch"
+          }
+        },
+        {
+          "change_id": "<change_id>",
+          "entity_type": "heart_rate_day",
+          "entity_id": "e5242974-844f-5a23-b358-4db4456b642e",
+          "op": "create",
+          "changed_at": "2026-11-08T04:00:00.000Z",
+          "origin": "import",
+          "fields": {
+            "date": "2026-11-07",
+            "resting_bpm": 54,
+            "avg_bpm": 94,
+            "min_bpm": 62,
+            "max_bpm": 131,
+            "samples": 3
+          }
+        },
+        {
+          "change_id": "<change_id>",
+          "entity_type": "step_day",
+          "entity_id": "2fd2eb9a-e135-5e75-b4aa-825d8252d3bb",
+          "op": "create",
+          "changed_at": "2026-11-08T04:00:00.000Z",
+          "origin": "import",
+          "fields": {
+            "date": "2026-11-07",
+            "steps": 8240
+          }
+        },
+        {
+          "change_id": "<change_id>",
+          "entity_type": "phase",
+          "entity_id": "id-10",
+          "op": "create",
+          "changed_at": "2026-11-08T04:00:00.000Z",
+          "origin": "app",
+          "fields": {
+            "kind": "normal",
+            "direction": "bulk",
+            "name": "",
+            "start_date": "2026-11-02",
+            "end_date": "2027-02-21",
+            "target_weight_kg": 80,
+            "meal_targets": {
+              "training_day": {
+                "kcal": 3000,
+                "protein_g": 150
+              },
+              "rest_day": {
+                "kcal": 2600,
+                "protein_g": 150
+              }
+            },
+            "snapshot": {
+              "weight_kg": 70,
+              "body_fat_pct": 18.5,
+              "big3": {
+                "bench": 100,
+                "squat": null,
+                "deadlift": 140.5
+              },
+              "growth_score": 62
+            },
+            "status": "active",
+            "paused_phase_id": null,
+            "target_history": [
+              {
+                "date": "2026-11-02",
+                "target_weight_kg": 80,
+                "end_date": "2027-02-21",
+                "weight_kg": 70
+              }
+            ],
+            "ended_on": null
+          }
+        },
+        {
+          "change_id": "<change_id>",
+          "entity_type": "phase",
+          "entity_id": "id-11",
+          "op": "create",
+          "changed_at": "2026-11-08T04:00:00.000Z",
+          "origin": "app",
+          "fields": {
+            "kind": "rehab",
+            "direction": null,
+            "name": "肘",
+            "start_date": "2026-11-07",
+            "end_date": null,
+            "target_weight_kg": null,
+            "meal_targets": null,
+            "snapshot": null,
+            "status": "active",
+            "paused_phase_id": "id-10",
+            "target_history": [],
+            "ended_on": null
+          }
+        }
+      ]
+    }
+  ]
+}

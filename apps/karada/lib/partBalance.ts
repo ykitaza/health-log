@@ -1,0 +1,113 @@
+// 部位のバランス：部位ごとのセット数を、6軸（BALANCE_PARTS）に寄せて数える（筋トレの推移の六角形のレーダー、lib/partVolume.ts）
+import { addDays, addMonths, DateKey } from './date';
+import { partInfo } from './partMaster';
+import type { TrainingSetRow } from './training';
+
+/**
+ * レーダーの6軸（左上の胸から時計回り）。BIG3（胸・背中・脚）はよくやるので隣り合わせず1つ飛ばし（0・2・4番目）に置く。
+ * ほかの部位をやっていなくても、形が三角に広がる
+ */
+export const BALANCE_PARTS = ['胸', '肩', '背中', '腕', '脚', '腹'] as const;
+export type BalancePart = (typeof BALANCE_PARTS)[number];
+
+/** 数える日数（今日を含む直近14日） */
+export const BALANCE_DAYS = 14;
+
+/**
+ * 部位の名前（種目と部位の管理の名前。db/seed.ts の初期の部位）→ レーダーの軸。
+ * 上腕二頭筋・上腕三頭筋は腕、腹筋は腹（lib/muscleFigure.ts と同じく、名前を付け替えたとき用に「腕」「腹」も）。知らない部位は数えない。表は lib/partMaster.ts の axis
+ */
+export function balanceAxisOf(partName: string): BalancePart | null {
+  return partInfo(partName)?.axis ?? null;
+}
+
+export type PartBalance = {
+  /** 軸ごとのセット数（BALANCE_PARTS の順） */
+  sets: number[];
+  /** 軸ごとの頂点の長さ。セット数の平方根を、最大の軸の平方根で割ったもの（最大が 1、0 セットは 0。少ないセットも見えるように平方根にする。記録がなければすべて 0） */
+  ratios: number[];
+  /** 数えたセットの合計（0 なら記録なし） */
+  total: number;
+};
+
+/**
+ * 直近14日（今日を含む）の、軸ごとのセット数。1行が1セット（ホームの「今日のトレーニング」のセット数と同じ数え方）。
+ * partName は部位の ID から名前を引く（非表示の部位も）
+ */
+export function partBalance(rows: TrainingSetRow[], partName: (bodyPartId: string) => string, today: DateKey): PartBalance {
+  return partBalanceBetween(rows, partName, addDays(today, -(BALANCE_DAYS - 1)), today);
+}
+
+/** from〜today の、軸ごとのセット数（数え方は partBalance と同じ）。from が null なら最初の記録から（これまでの累計） */
+export function partBalanceBetween(
+  rows: TrainingSetRow[], partName: (bodyPartId: string) => string, from: DateKey | null, today: DateKey,
+): PartBalance {
+  const sets = BALANCE_PARTS.map(() => 0);
+  for (const r of rows) {
+    if ((from != null && r.date < from) || r.date > today) continue;
+    const axis = balanceAxisOf(partName(r.bodyPartId));
+    if (axis) sets[BALANCE_PARTS.indexOf(axis)] += 1;
+  }
+  const max = Math.max(...sets);
+  return { sets, ratios: sets.map((n) => (max > 0 ? Math.sqrt(n) / Math.sqrt(max) : 0)), total: sets.reduce((a, n) => a + n, 0) };
+}
+
+/** 筋トレの推移の「部位のバランス」の期間。2週はホームと同じ、3か月は推移の折れ線（BIG3 の合計）と同じ、これまでは最初の記録から */
+export type BalanceRange = '2w' | '3m' | 'all';
+export const BALANCE_RANGES: { key: BalanceRange; label: string }[] = [
+  { key: '2w', label: '2週' }, { key: '3m', label: '3か月' }, { key: 'all', label: 'これまで' },
+];
+/** 読み上げの期間の名前 */
+const RANGE_SPOKEN: Record<BalanceRange, string> = { '2w': '直近2週', '3m': '直近3か月', all: 'これまで' };
+
+/** 覚えていた値を期間に。知らない値・覚えていないときは 2週（ホームと同じ） */
+export function parseBalanceRange(v: string | null): BalanceRange {
+  return v === '3m' || v === 'all' ? v : '2w';
+}
+
+/** 期間の始まり（今日を含む）。これまでは null（最初の記録から） */
+export function balanceRangeFrom(range: BalanceRange, today: DateKey): DateKey | null {
+  if (range === '2w') return addDays(today, -(BALANCE_DAYS - 1));
+  if (range === '3m') return addMonths(today, -3);
+  return null;
+}
+
+/** その期間の部位のバランス。これまでのときは、重ねる直近2週も */
+export function partBalanceForRange(
+  rows: TrainingSetRow[], partName: (bodyPartId: string) => string, range: BalanceRange, today: DateKey,
+): { balance: PartBalance; recent: PartBalance | null } {
+  return {
+    balance: partBalanceBetween(rows, partName, balanceRangeFrom(range, today), today),
+    recent: range === 'all' ? partBalance(rows, partName, today) : null,
+  };
+}
+
+/** 推移の読み上げ：「部位のバランス、これまでのセット数。胸 180、…。直近2週は 胸 18、…」。その期間に記録がなければそのことを */
+export function partBalanceRangeLabel(range: BalanceRange, b: PartBalance, recent: PartBalance | null): string {
+  const list = (x: PartBalance) => BALANCE_PARTS.map((p, i) => `${p} ${x.sets[i]}`).join('、');
+  const head = `部位のバランス、${RANGE_SPOKEN[range]}のセット数。`;
+  if (b.total === 0) return `${head}この期間の記録はありません`;
+  return head + list(b) + (recent ? `。直近2週は ${recent.total === 0 ? '記録なし' : list(recent)}` : '');
+}
+
+/** i 番目の軸の向き（ラジアン）。胸が左上（−120°）で、60° ずつ時計回り */
+export function axisAngle(i: number): number {
+  return ((-120 + 60 * i) * Math.PI) / 180;
+}
+
+/** それぞれの期間でいちばん多い部位の名前（同じ数なら並びの先）。記録がなければ null */
+export function topPart(b: PartBalance): string | null {
+  if (b.total === 0) return null;
+  const max = Math.max(...b.sets);
+  return BALANCE_PARTS[b.sets.indexOf(max)];
+}
+
+/** ⑤の下の一言（「外周は、その期間でいちばん多い部位（これまでは胸、直近2週は脚）」）。記録がなければ null */
+export function partsNote(all: PartBalance, recent: PartBalance): string | null {
+  const names = { all: 'これまで', recent: '直近2週' };
+  const a = topPart(all);
+  if (a == null) return null;
+  const r = topPart(recent);
+  const which = r == null ? `${names.all}は${a}。${names.recent}は記録なし` : a === r ? `どちらも${a}` : `${names.all}は${a}、${names.recent}は${r}`;
+  return `外周は、その期間でいちばん多い部位（${which}）`;
+}

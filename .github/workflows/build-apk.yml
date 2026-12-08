@@ -1,0 +1,113 @@
+name: build-apk
+
+# EAS の無料枠（月のビルドの回数）を使い切ったときに、GitHub のランナーで APK を作る（eas build --local）。
+# 作った APK は eas upload で EAS に上げ、いつもと同じスマホで開けるリンクにする。GitHub の artifact には置かない（公開のリポジトリなので）。
+# 手動でだけ動かす（main だけ）
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: 作るアプリ
+        type: choice
+        options: [karada, words]
+        default: karada
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ inputs.app }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    # EXPO_TOKEN は environment に置く（main だけから使える）
+    environment: expo
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: apps/${{ inputs.app }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # トークンを使うジョブなので、キャッシュは使わない
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: apps/${{ inputs.app }}/.node-version
+
+      - uses: expo/expo-github-action@5273c2136bd09c2a341fe3340d3e767ce5a13015 # 9.0.2
+        with:
+          eas-version: 27.10.0
+          eas-cache: false
+          packager: npm
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - run: npm ci
+
+      # ルートの空きは約 12GB しかなく、6GB のスワップを足したら「No space left on device」で落ちた（#382 のあと）。
+      # 使わない大きな物を消して空きを作ってから、/ と /mnt が別のディスクか見て、スワップの場所と大きさを決める。
+      # Android SDK と JDK 17 は使うので消さない
+      - name: 空きを作ってスワップを足す
+        run: |
+          df -h / /mnt | cat
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/local/lib/node_modules/.cache || true
+          df -h / /mnt | cat
+          root_dev=$(df --output=source / | tail -1)
+          mnt_dev=$(df --output=source /mnt | tail -1)
+          mnt_free=$(df -BG --output=avail /mnt | tail -1 | tr -dc 0-9)
+          root_free=$(df -BG --output=avail / | tail -1 | tr -dc 0-9)
+          echo "root=$root_dev (${root_free}G) mnt=$mnt_dev (${mnt_free}G)"
+          if [ "$root_dev" != "$mnt_dev" ] && [ "$mnt_free" -ge 8 ]; then
+            dir=/mnt; size=6
+          else
+            # 同じディスクなので、ビルドの分（約 10GB）を残して足りる分だけ作る
+            dir=/; size=$(( root_free - 10 ))
+            [ "$size" -gt 6 ] && size=6
+          fi
+          echo "swap: $dir ${size}G"
+          if [ "$size" -ge 2 ]; then
+            sudo fallocate -l ${size}G "${dir%/}/swapfile2"
+            sudo chmod 600 "${dir%/}/swapfile2"
+            sudo mkswap "${dir%/}/swapfile2"
+            sudo swapon "${dir%/}/swapfile2"
+          fi
+          swapon --show
+          free -m
+          df -h / | cat
+
+      # C++ のビルド（ninja）は、clang++ が 1 つ約 2GB で、並列だとメモリを使い切る。
+      # AGP は SDK の ninja を直接呼ぶので、並列を 2 に絞る包みに置き換える
+      - name: C++ の並列を絞る
+        run: |
+          for n in /usr/local/lib/android/sdk/cmake/*/bin/ninja; do
+            [ -x "$n" ] || continue
+            sudo mv "$n" "$n.real"
+            printf '#!/bin/sh\nexec "%s.real" -j2 "$@"\n' "$n" | sudo tee "$n" >/dev/null
+            sudo chmod +x "$n"
+            echo "wrapped $n"
+          done
+
+      # ランナーに入っている JDK 17 と Android SDK を使う
+      - name: APK を作る
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          # 落ちたときに原因が分かるよう、ランナーの大きさとメモリを 20 秒おきに記録する
+          nproc; free -m; df -h / /tmp | cat
+          (while true; do echo "[MON] == $(date +%T)"; free -m | sed -n 1,3p | sed 's/^/[MON] /'; ps -eo rss,pcpu,comm --sort=-rss | head -6 | sed 's/^/[MON] /'; sleep 20; done) &
+          mon=$!
+          trap 'kill $mon' EXIT
+          # ランナーのメモリが足りなくなって切れるのを避けるため、Gradle の並列を絞る
+          export GRADLE_OPTS="-Dorg.gradle.workers.max=2 -Dorg.gradle.parallel=false"
+          eas build --local --profile preview --platform android --non-interactive --output "$RUNNER_TEMP/app.apk"
+
+      - name: EAS に上げてリンクを出す
+        run: |
+          fp=$(npx expo-updates fingerprint:generate --platform android | jq -r .hash)
+          echo "fingerprint: $fp"
+          eas upload --platform android --build-path "$RUNNER_TEMP/app.apk" --fingerprint "$fp" --non-interactive | tee "$RUNNER_TEMP/upload.txt"
+          grep -oE 'https://expo\.dev/[^ ]+' "$RUNNER_TEMP/upload.txt" | head -1 | sed 's/^/link: /' >> "$GITHUB_STEP_SUMMARY" || true

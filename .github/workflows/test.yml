@@ -1,0 +1,491 @@
+name: test
+
+# PR でだけ動かす。main への push（マージ）では動かさない（PR で確かめたものをもう一度流さない。Actions の分を節約する）。
+# 手で起動したとき（workflow_dispatch）は全部を動かす。
+# 注意：eas-update・eas-update-words は「main への push で動いた test の完了」で起きるので、これで自動では動かなくなる（手で起動する）
+on:
+  pull_request:
+    # 既定の3つ（opened・synchronize・reopened）に、下書きから戻したとき（ready_for_review）を足す
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+
+# 初期の権限はなし。ジョブごとに必要なものだけを与える
+permissions: {}
+
+# 同じブランチ（PR）の古い実行は止める（新しい push が来たら、前の実行は取り消す）
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # PR で変わったパスを調べて、関係するジョブだけを動かす。手で起動したときは全部を動かす。
+  # 下書き（draft）の PR では動かさない（changes を飛ばすと、ほかのジョブもすべて飛ぶ）。ready for review にしたら動く。
+  # ワークフローの on.paths で絞ると、必須のチェックが出ずに PR をマージできなくなるので使わない。
+  # 飛ばしたジョブ（skipped）は、必須のチェックを満たした扱いになる
+  changes:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    permissions:
+      # PR の変わったファイルを API で読む（checkout はしない）
+      pull-requests: read
+    outputs:
+      all: ${{ github.event_name != 'pull_request' }}
+      # 変わったものに当たったフィルターの名前の JSON の配列（例 ["meals","sync"]）
+      filters: ${{ steps.filter.outputs.changes || '[]' }}
+    steps:
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: filter
+        if: github.event_name == 'pull_request'
+        with:
+          # python の各サービスは、自分のフォルダと、依存するもの（pyproject.toml の path の依存と pythonpath）で動かす。
+          # testdata/ はサーバーの計算（training・meals）と突き合わせているので、それらとそれに依存するものも動かす。
+          # どのフィルターにも、このワークフロー自身を入れる
+          filters: |
+            workflow: &workflow
+              - .github/workflows/test.yml
+            authorization:
+              - *workflow
+              - services/authorization/**
+            sync:
+              - *workflow
+              - services/sync/**
+            meals:
+              - *workflow
+              - services/meals/**
+              - services/sync/**
+              - testdata/**
+            training:
+              - *workflow
+              - services/training/**
+              - services/sync/**
+              - testdata/**
+            reports:
+              - *workflow
+              - services/reports/**
+              - services/sync/**
+            mcp_connector:
+              - *workflow
+              - services/mcp_connector/**
+            words:
+              - *workflow
+              - services/words/**
+              - services/sync/**
+              - services/mcp_connector/**
+              - testdata/words/**
+              # docs/api/words-app-api.yaml は app-api.yaml の同期の封筒から作る（tests/test_openapi.py）
+              - docs/api/**
+            # なりたい自分（services/vision）。作りはことばと同じ
+            vision:
+              - *workflow
+              - services/vision/**
+              - services/sync/**
+              - services/mcp_connector/**
+              - testdata/vision/**
+              # docs/api/vision-app-api.yaml は app-api.yaml の同期の封筒から作る（tests/test_openapi.py）
+              - docs/api/**
+            # 3つのアプリをまとめた MCP（services/hub。ただ1つの MCP）。KARADA（services/mcp/connector）・ことば・ひのめのツールの登録をそのまま使う
+            hub:
+              - *workflow
+              - services/hub/**
+              - services/mcp/**
+              - services/mcp_connector/**
+              - services/meals/**
+              - services/training/**
+              - services/reports/**
+              - services/sync/**
+              - services/composition/**
+              - services/words/**
+              - services/vision/**
+              - testdata/**
+            app_api:
+              - *workflow
+              - services/app_api/**
+              - services/meals/**
+              - services/training/**
+              - services/reports/**
+              - services/sync/**
+              - services/composition/**
+              - testdata/**
+            mcp:
+              - *workflow
+              - services/mcp/**
+              - services/mcp_connector/**
+              - services/meals/**
+              - services/training/**
+              - services/reports/**
+              - services/sync/**
+              - services/composition/**
+              - testdata/**
+            # Lambda に入るコード（cdk/build-lambda.sh が services/ からコピーする）も含める
+            cdk:
+              - *workflow
+              - cdk/**
+              - services/**
+            mobile:
+              - *workflow
+              - apps/karada/**
+              - testdata/**
+            # ことばのアプリ（apps/words）。サーバーと同じテストのデータ（testdata/words）で確かめる
+            words_app:
+              - *workflow
+              - apps/words/**
+              - testdata/words/**
+            # なりたい自分のアプリ（apps/vision）。サーバーと同じテストのデータ（testdata/vision。#394）で確かめる
+            vision_app:
+              - *workflow
+              - apps/vision/**
+              - testdata/vision/**
+            # なりたい自分の今日のひとつのネイティブのモジュール（Kotlin の判定のテストと、モジュールのコンパイル）
+            vision_nudge:
+              - *workflow
+              - apps/vision/modules/vision-nudge/**
+              - apps/vision/package-lock.json
+              - apps/vision/app.json
+              - apps/vision/app.config.ts
+              - testdata/vision/nudge_policy.json
+              - testdata/vision/today_pick.json
+
+  python:
+    name: python (${{ matrix.service }})
+    needs: changes
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [authorization, meals, sync, training, reports, app_api, mcp, mcp_connector, words, vision, hub]
+    env:
+      RUN: ${{ needs.changes.outputs.all == 'true' || contains(fromJSON(needs.changes.outputs.filters), matrix.service) }}
+    defaults:
+      run:
+        working-directory: services/${{ matrix.service }}
+    steps:
+      # ジョブの if では matrix を使えないので、ステップごとに飛ばす（ジョブは成功になり、必須のチェックを満たす）
+      - name: Skip if unchanged
+        if: env.RUN != 'true'
+        # checkout をしないので、services/ のフォルダはない
+        working-directory: ${{ github.workspace }}
+        run: echo "services/${{ matrix.service }} とその依存は変わっていないので、テストを飛ばす"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.RUN == 'true'
+        with:
+          persist-credentials: false
+      # Python の版は、各フォルダの .python-version を uv が読む
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        if: env.RUN == 'true'
+        with:
+          working-directory: services/${{ matrix.service }}
+          enable-cache: true
+          cache-dependency-glob: services/${{ matrix.service }}/uv.lock
+      - run: uv sync --locked
+        if: env.RUN == 'true'
+      - run: uv run pytest
+        if: env.RUN == 'true'
+
+  cdk:
+    needs: changes
+    if: needs.changes.outputs.all == 'true' || contains(fromJSON(needs.changes.outputs.filters), 'cdk')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: cdk
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: cdk/package-lock.json
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npm test
+
+  mobile:
+    needs: changes
+    if: needs.changes.outputs.all == 'true' || contains(fromJSON(needs.changes.outputs.filters), 'mobile')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: apps/karada
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Node の版は apps/karada/.node-version を読む
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: apps/karada/.node-version
+          cache: npm
+          cache-dependency-path: apps/karada/package-lock.json
+      - run: npm ci
+      - run: npx tsc --noEmit
+      # eslint-config-expo（apps/karada/eslint.config.js）。警告も通さない
+      - run: npx expo lint . --max-warnings 0
+      - run: npx jest
+
+  # 画面の E2E。Expo の web 向けの書き出しを、Pixel と同じ大きさの Chromium で操作する（apps/karada/e2e/README.md）。
+  # テストの本体が長いので、2つのジョブに分けて同時に流す（--shard）。必須のチェックではないので、名前が変わっても PR は止まらない
+  mobile-e2e:
+    name: mobile (e2e ${{ matrix.shard }}/2)
+    needs: changes
+    if: needs.changes.outputs.all == 'true' || contains(fromJSON(needs.changes.outputs.filters), 'mobile')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: apps/karada
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: apps/karada/.node-version
+          cache: npm
+          cache-dependency-path: apps/karada/package-lock.json
+      - run: npm ci
+      - run: npx expo export --platform web
+      # Playwright のブラウザ（~/.cache/ms-playwright）は、Playwright の版ごとにキャッシュする。
+      # 当たったときは、ブラウザは入れずに OS の依存（apt）だけを入れる
+      - name: Get Playwright version
+        id: playwright
+        run: echo "version=$(node -p "require('./node_modules/@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: playwright-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-chromium
+      - run: npx playwright install --with-deps chromium
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+      - run: npx playwright install-deps chromium
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+      - run: npx playwright test --shard=${{ matrix.shard }}/2
+      # 失敗したときだけ、レポートとトレースを残す
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: playwright-report-${{ matrix.shard }}
+          path: |
+            apps/karada/playwright-report/
+            apps/karada/test-results/
+          retention-days: 7
+
+  # ことばのアプリ（apps/words）。KARADA（mobile）と同じ手順で、型・lint・jest
+  words-app:
+    name: words
+    needs: changes
+    if: needs.changes.outputs.all == 'true' || contains(fromJSON(needs.changes.outputs.filters), 'words_app')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: apps/words
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: apps/words/.node-version
+          cache: npm
+          cache-dependency-path: apps/words/package-lock.json
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npx expo lint . --max-warnings 0
+      - run: npx jest
+
+  # ことばのアプリの画面の E2E（web の書き出しを Chromium で。同期の API は偽のサーバー。apps/words/e2e）
+  words-app-e2e:
+    name: words (e2e)
+    needs: changes
+    if: needs.changes.outputs.all == 'true' || contains(fromJSON(needs.changes.outputs.filters), 'words_app')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: apps/words
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: apps/words/.node-version
+          cache: npm
+          cache-dependency-path: apps/words/package-lock.json
+      - run: npm ci
+      - run: npx expo export --platform web
+      - name: Get Playwright version
+        id: playwright
+        run: echo "version=$(node -p "require('./node_modules/@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: playwright-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-chromium
+      - run: npx playwright install --with-deps chromium
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+      - run: npx playwright install-deps chromium
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+      - run: npx playwright test
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: playwright-report-words
+          path: |
+            apps/words/playwright-report/
+            apps/words/test-results/
+          retention-days: 7
+
+  # なりたい自分のアプリ（apps/vision）。ことば（words）と同じ手順で、型・lint・jest
+  vision-app:
+    name: vision
+    needs: changes
+    if: needs.changes.outputs.all == 'true' || contains(fromJSON(needs.changes.outputs.filters), 'vision_app')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: apps/vision
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: apps/vision/.node-version
+          cache: npm
+          cache-dependency-path: apps/vision/package-lock.json
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npx expo lint . --max-warnings 0
+      - run: npx jest
+
+  # なりたい自分のアプリの画面の E2E（web の書き出しを Chromium で。同期の API は偽のサーバー。apps/vision/e2e）
+  vision-app-e2e:
+    name: vision (e2e)
+    needs: changes
+    if: needs.changes.outputs.all == 'true' || contains(fromJSON(needs.changes.outputs.filters), 'vision_app')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: apps/vision
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: apps/vision/.node-version
+          cache: npm
+          cache-dependency-path: apps/vision/package-lock.json
+      - run: npm ci
+      # 同期の API の URL は、サーバー（#394）をデプロイするまで app.json にない。偽の API を指す（e2e/helpers.ts が偽のサーバーにつなぐ）
+      - run: npx expo export --platform web
+        env:
+          EXPO_PUBLIC_VISION_API_URL: https://fake.execute-api.ap-northeast-1.amazonaws.com
+      - name: Get Playwright version
+        id: playwright
+        run: echo "version=$(node -p "require('./node_modules/@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: playwright-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-chromium
+      - run: npx playwright install --with-deps chromium
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+      - run: npx playwright install-deps chromium
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+      - run: npx playwright test
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: playwright-report-vision
+          path: |
+            apps/vision/playwright-report/
+            apps/vision/test-results/
+          retention-days: 7
+
+  # なりたい自分の今日のひとつのネイティブのモジュール（apps/vision/modules/vision-nudge）。
+  # 判定（NudgePolicy・TodayPicker）の JUnit と、モジュールの Kotlin・リソースのコンパイル、manifest のまとめを確かめる。
+  # 開発用（APP_VARIANT=development。plugin で「20分」を1分にする）で prebuild したアプリの Gradle で動かす
+  # （APK は作らない。C++ のビルドもしない）。型・lint は vision のジョブが見る。ランナーの JDK 17 と Android SDK を使う
+  vision-nudge:
+    name: vision-nudge (kotlin)
+    needs: changes
+    if: needs.changes.outputs.all == 'true' || contains(fromJSON(needs.changes.outputs.filters), 'vision_nudge')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: apps/vision
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: apps/vision/.node-version
+          cache: npm
+          cache-dependency-path: apps/vision/package-lock.json
+      - run: npm ci
+      - run: npx expo prebuild --platform android --no-install
+        env:
+          APP_VARIANT: development
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-vision-nudge-${{ runner.os }}-${{ hashFiles('apps/vision/package-lock.json', 'apps/vision/modules/vision-nudge/android/build.gradle') }}
+      - name: 判定のテストとコンパイル
+        working-directory: apps/vision/android
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          export GRADLE_OPTS="-Dorg.gradle.workers.max=2 -Dorg.gradle.parallel=false"
+          ./gradlew --no-daemon \
+            :vision-nudge:testDebugUnitTest \
+            :vision-nudge:compileReleaseKotlin \
+            :vision-nudge:verifyReleaseResources \
+            :app:processDebugMainManifest
+      # まとめた manifest に、サービス・Activity・plugin の meta-data が入り、taskAffinity がアプリの ID になっているか
+      - name: まとめた manifest を見る
+        working-directory: apps/vision/android
+        run: |
+          merged=$(find app/build/intermediates -path '*debug*' -name AndroidManifest.xml | grep -i merged | head -1)
+          echo "$merged"
+          grep -n 'visionnudge\|SYSTEM_ALERT_WINDOW\|todayone\|category.HOME' "$merged"
+          grep -q 'expo.modules.visionnudge.NudgeAccessibilityService' "$merged"
+          grep -q 'android.permission.BIND_ACCESSIBILITY_SERVICE' "$merged"
+          grep -q 'expo.modules.visionnudge.TodayOneActivity' "$merged"
+          grep -q 'android:taskAffinity="com.ykitaza.vision.dev.todayone"' "$merged"
+          grep -q 'expo.modules.visionnudge.WATCH_MINUTES' "$merged"
+          grep -q 'android.permission.SYSTEM_ALERT_WINDOW' "$merged"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: vision-nudge-tests
+          path: apps/vision/modules/vision-nudge/android/build/reports/
+          retention-days: 7

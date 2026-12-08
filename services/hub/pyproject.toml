@@ -1,0 +1,40 @@
+[project]
+name = "hub"
+version = "0.1.0"
+description = "3つのアプリ（KARADA・ことば・ひのめ）の MCP のツールを、1つのコネクタ（1つの URL）にまとめる組み立て"
+requires-python = ">=3.12"
+# KARADA の食事・筋トレ・レポートと同期・コネクタの部品はパッケージなので path の依存で入れる（KARADA の MCP の services/mcp と同じ）。
+# ことば（services/words）・ひのめ（services/vision）と、KARADA の組み立ての部品（services/mcp/connector）・共有の組み立て（services/composition）は
+# パッケージにしていないので、pythonpath に足す（Lambda には cdk/build-lambda.sh がパッケージのフォルダだけをコピーする）。
+# ことば・ひのめが外から使うもの（pydantic）はここにも並べる
+dependencies = [
+    "anyio>=4.9",
+    "mcp>=2.3.0",
+    "mcp-connector",
+    "meals[mcp]",
+    "pydantic>=2.11",
+    "pyjwt[crypto]>=2.15.1",
+    "reports[mcp]",
+    "sync",
+    "training[mcp]",
+    "uvicorn>=0.54.0",
+]
+
+[tool.uv.sources]
+mcp-connector = { path = "../mcp_connector", editable = true }
+meals = { path = "../meals", editable = true }
+reports = { path = "../reports", editable = true }
+sync = { path = "../sync", editable = true }
+training = { path = "../training", editable = true }
+
+[tool.pytest.ini_options]
+# 自分のフォルダを先に置く（ほかのフォルダの app_api.py・tests は使わない。使うのはパッケージだけ）
+pythonpath = [".", "../composition", "../mcp", "../words", "../vision"]
+testpaths = ["tests"]
+
+[dependency-groups]
+dev = [
+    "boto3>=1.44.3",
+    "moto>=5.2.4",
+    "pytest>=9.1.1",
+]

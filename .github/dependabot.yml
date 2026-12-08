@@ -1,0 +1,136 @@
+version: 2
+# 更新の PR は月に1回にまとめる（Actions の分と、PR を見る手間を減らす）。セキュリティの更新は月を待たずに来る
+# どの更新にも cooldown を付ける。出たばかりの版（乗っ取られて、すぐ取り下げられることがある）を避けるため、
+# 版の更新の PR は、公開から3日（uv と npm の major は7日）待ってから作る。cooldown は版の更新にだけかかり、
+# セキュリティの更新（脆弱性を直す版への PR）は待たない
+updates:
+  # Python（uv）：uv.lock のあるフォルダすべて（KARADA のツールの mcp・Lambda に載せる app_api と、その path の依存の sync・training・reports も）
+  - package-ecosystem: uv
+    directories:
+      - /services/authorization
+      - /services/meals
+      - /services/mcp
+      - /services/app_api
+      - /services/sync
+      - /services/training
+      - /services/reports
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 3
+      semver-major-days: 7
+    # minor と patch は1つの PR にまとめる。major は依存ごとに別の PR にする
+    groups:
+      uv-minor-and-patch:
+        update-types: [minor, patch]
+      # セキュリティの更新も、フォルダごとに1つの PR にまとめる
+      uv-security:
+        applies-to: security-updates
+        patterns: ["*"]
+    # このリポジトリの中のパッケージ（tool.uv.sources の path で読むもの）は更新しない。
+    # PyPI に同じ名前の別のパッケージ（reports など）があり、Dependabot がそちらで解こうとして失敗するため
+    ignore:
+      - dependency-name: "meals"
+        update-types: ["version-update:semver-major", "version-update:semver-minor", "version-update:semver-patch"]
+      - dependency-name: "reports"
+        update-types: ["version-update:semver-major", "version-update:semver-minor", "version-update:semver-patch"]
+      - dependency-name: "sync"
+        update-types: ["version-update:semver-major", "version-update:semver-minor", "version-update:semver-patch"]
+      - dependency-name: "training"
+        update-types: ["version-update:semver-major", "version-update:semver-minor", "version-update:semver-patch"]
+
+  # CDK
+  - package-ecosystem: npm
+    directory: /cdk
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 3
+      semver-major-days: 7
+    groups:
+      npm-minor-and-patch:
+        update-types: [minor, patch]
+      npm-security:
+        applies-to: security-updates
+        patterns: ["*"]
+    # ignore には必ず update-types を付ける。update-types を付けた ignore は版の更新にだけかかり、
+    # セキュリティの更新（脆弱性を直す最小の版への PR）は止めない。名前だけの ignore はセキュリティの更新も止める
+    ignore:
+      # Node 24 で動かしているので、型も 24 に合わせる。Node を上げるときに、この ignore を外す
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+
+  # Expo のアプリ。Expo の SDK に合わせる版（expo install で決まるもの）があるので、
+  # SDK を上げるときは npx expo install --fix で揃える
+  - package-ecosystem: npm
+    directory: /apps/karada
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 3
+      semver-major-days: 7
+    groups:
+      npm-minor-and-patch:
+        update-types: [minor, patch]
+      npm-security:
+        applies-to: security-updates
+        patterns: ["*"]
+    # ignore には必ず update-types を付ける（理由は /cdk の ignore を参照）
+    ignore:
+      # Expo の SDK が版を決めるもの（node_modules/expo/bundledNativeModules.json に載っているもの）は、
+      # 版の更新の PR を作らない。SDK を上げるときに npx expo install --fix で上げる。
+      # 依存を足すときは、bundledNativeModules.json に載っていればここにも足す
+      - dependency-name: "expo"
+        update-types: ["version-update:semver-major", "version-update:semver-minor", "version-update:semver-patch"]
+      - dependency-name: "expo-*"
+        update-types: ["version-update:semver-major", "version-update:semver-minor", "version-update:semver-patch"]
+      - dependency-name: "@expo/*"
+        update-types: ["version-update:semver-major", "version-update:semver-minor", "version-update:semver-patch"]
+      - dependency-name: "jest-expo"
+        update-types: ["version-update:semver-major", "version-update:semver-minor", "version-update:semver-patch"]
+      - dependency-name: "react"
+        update-types: ["version-update:semver-major", "version-update:semver-minor", "version-update:semver-patch"]
+      - dependency-name: "react-dom"
+        update-types: ["version-update:semver-major", "version-update:semver-minor", "version-update:semver-patch"]
+      - dependency-name: "react-native"
+        update-types: ["version-update:semver-major", "version-update:semver-minor", "version-update:semver-patch"]
+      - dependency-name: "react-native-reanimated"
+        update-types: ["version-update:semver-major", "version-update:semver-minor", "version-update:semver-patch"]
+      - dependency-name: "react-native-safe-area-context"
+        update-types: ["version-update:semver-major", "version-update:semver-minor", "version-update:semver-patch"]
+      - dependency-name: "react-native-screens"
+        update-types: ["version-update:semver-major", "version-update:semver-minor", "version-update:semver-patch"]
+      - dependency-name: "react-native-svg"
+        update-types: ["version-update:semver-major", "version-update:semver-minor", "version-update:semver-patch"]
+      - dependency-name: "react-native-web"
+        update-types: ["version-update:semver-major", "version-update:semver-minor", "version-update:semver-patch"]
+      - dependency-name: "react-native-worklets"
+        update-types: ["version-update:semver-major", "version-update:semver-minor", "version-update:semver-patch"]
+      # Expo（SDK 58）が TypeScript 7 に未対応で、expo install --check が ~6.0.3 を求める
+      # （https://github.com/expo/expo/issues/47627）。Expo の SDK が TypeScript 7 を求めるようになったら外す
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
+      # eslint-config-expo（58.0.4）が使う eslint-plugin-react（7.37.5）と eslint-plugin-import（2.32.0）が
+      # ESLint 10 に未対応で、expo lint が落ちる（https://github.com/jsx-eslint/eslint-plugin-react/issues/3977、
+      # https://github.com/import-js/eslint-plugin-import/issues/3278）。Expo も ESLint 9 を使うよう案内している
+      # （https://github.com/expo/expo/issues/46717）。eslint-config-expo が ESLint 10 に対応したら外す
+      - dependency-name: "eslint"
+        update-types: ["version-update:semver-major"]
+      # Node 24 で動かしている（.node-version）ので、型も 24 に合わせる。Node を上げるときに、この ignore を外す
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+
+  # ワークフローのアクション（SHA で固定したものも、版のコメントごと更新される）
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    # github-actions では semver ごとの日数（semver-major-days など）が使えないので、一律の日数だけにする
+    cooldown:
+      default-days: 3
+    groups:
+      actions-minor-and-patch:
+        update-types: [minor, patch]
+      actions-security:
+        applies-to: security-updates
+        patterns: ["*"]

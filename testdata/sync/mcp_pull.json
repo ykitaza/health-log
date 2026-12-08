@@ -1,0 +1,323 @@
+{
+  "description": "MCP のツールで筋トレ（2026-11-07 のベンチプレスと懸垂）と体組成、ケガ（右の三角筋（前））とその振り返りを記録したあと、アプリ用の API の受け取り（GET /v1/sync/changes?after=0）が返すページ。ID は決まった UUID に置き換えている。services/training/tests/test_app_sync.py が作り、apps/karada/db/__tests__/sync-shared.test.ts と E2E が端末に当てはめる。",
+  "page": {
+    "entries": [
+      {
+        "change": {
+          "seq": 1,
+          "change_id": "00000000-0000-4000-8000-000000000001",
+          "entity_type": "workout_entry",
+          "entity_id": "00000000-0000-4000-8000-000000000002",
+          "parent_id": null,
+          "op": "create",
+          "fields": {
+            "date": "2026-11-07",
+            "exercise_id": "d41c7096-c246-4dfa-945a-e1cb329977a6",
+            "sort_order": 0
+          },
+          "changed_at": "2026-11-08T12:30:00.000Z",
+          "received_at": "2026-11-08T12:30:00.000Z",
+          "origin": "mcp",
+          "device_id": null
+        },
+        "state": {
+          "entity_type": "workout_entry",
+          "entity_id": "00000000-0000-4000-8000-000000000002",
+          "parent_id": null,
+          "fields": {
+            "date": "2026-11-07",
+            "exercise_id": "d41c7096-c246-4dfa-945a-e1cb329977a6",
+            "sort_order": 0
+          },
+          "deleted": false,
+          "created_at": "2026-11-08T12:30:00.000Z",
+          "updated_at": "2026-11-08T12:30:00.000Z",
+          "deleted_at": null,
+          "seq": 1
+        }
+      },
+      {
+        "change": {
+          "seq": 2,
+          "change_id": "00000000-0000-4000-8000-000000000003",
+          "entity_type": "workout_set",
+          "entity_id": "00000000-0000-4000-8000-000000000004",
+          "parent_id": null,
+          "op": "create",
+          "fields": {
+            "entry_id": "00000000-0000-4000-8000-000000000002",
+            "set_index": 0,
+            "weight_kg": 100.0,
+            "reps": 5,
+            "memo": "",
+            "done": true
+          },
+          "changed_at": "2026-11-08T12:30:00.000Z",
+          "received_at": "2026-11-08T12:30:00.000Z",
+          "origin": "mcp",
+          "device_id": null
+        },
+        "state": {
+          "entity_type": "workout_set",
+          "entity_id": "00000000-0000-4000-8000-000000000004",
+          "parent_id": null,
+          "fields": {
+            "entry_id": "00000000-0000-4000-8000-000000000002",
+            "set_index": 0,
+            "weight_kg": 100.0,
+            "reps": 5,
+            "memo": "",
+            "done": true
+          },
+          "deleted": false,
+          "created_at": "2026-11-08T12:30:00.000Z",
+          "updated_at": "2026-11-08T12:30:00.000Z",
+          "deleted_at": null,
+          "seq": 2
+        }
+      },
+      {
+        "change": {
+          "seq": 3,
+          "change_id": "00000000-0000-4000-8000-000000000005",
+          "entity_type": "workout_set",
+          "entity_id": "00000000-0000-4000-8000-000000000006",
+          "parent_id": null,
+          "op": "create",
+          "fields": {
+            "entry_id": "00000000-0000-4000-8000-000000000002",
+            "set_index": 1,
+            "weight_kg": 100.0,
+            "reps": 4,
+            "memo": "",
+            "done": true
+          },
+          "changed_at": "2026-11-08T12:30:00.000Z",
+          "received_at": "2026-11-08T12:30:00.000Z",
+          "origin": "mcp",
+          "device_id": null
+        },
+        "state": {
+          "entity_type": "workout_set",
+          "entity_id": "00000000-0000-4000-8000-000000000006",
+          "parent_id": null,
+          "fields": {
+            "entry_id": "00000000-0000-4000-8000-000000000002",
+            "set_index": 1,
+            "weight_kg": 100.0,
+            "reps": 4,
+            "memo": "",
+            "done": true
+          },
+          "deleted": false,
+          "created_at": "2026-11-08T12:30:00.000Z",
+          "updated_at": "2026-11-08T12:30:00.000Z",
+          "deleted_at": null,
+          "seq": 3
+        }
+      },
+      {
+        "change": {
+          "seq": 4,
+          "change_id": "00000000-0000-4000-8000-000000000007",
+          "entity_type": "workout_entry",
+          "entity_id": "00000000-0000-4000-8000-000000000008",
+          "parent_id": null,
+          "op": "create",
+          "fields": {
+            "date": "2026-11-07",
+            "exercise_id": "11080b36-79ce-4306-a099-c779ae4323b3",
+            "sort_order": 1
+          },
+          "changed_at": "2026-11-08T12:30:00.000Z",
+          "received_at": "2026-11-08T12:30:00.000Z",
+          "origin": "mcp",
+          "device_id": null
+        },
+        "state": {
+          "entity_type": "workout_entry",
+          "entity_id": "00000000-0000-4000-8000-000000000008",
+          "parent_id": null,
+          "fields": {
+            "date": "2026-11-07",
+            "exercise_id": "11080b36-79ce-4306-a099-c779ae4323b3",
+            "sort_order": 1
+          },
+          "deleted": false,
+          "created_at": "2026-11-08T12:30:00.000Z",
+          "updated_at": "2026-11-08T12:30:00.000Z",
+          "deleted_at": null,
+          "seq": 4
+        }
+      },
+      {
+        "change": {
+          "seq": 5,
+          "change_id": "00000000-0000-4000-8000-000000000009",
+          "entity_type": "workout_set",
+          "entity_id": "00000000-0000-4000-8000-000000000010",
+          "parent_id": null,
+          "op": "create",
+          "fields": {
+            "entry_id": "00000000-0000-4000-8000-000000000008",
+            "set_index": 0,
+            "weight_kg": null,
+            "reps": 12,
+            "memo": "",
+            "done": true
+          },
+          "changed_at": "2026-11-08T12:30:00.000Z",
+          "received_at": "2026-11-08T12:30:00.000Z",
+          "origin": "mcp",
+          "device_id": null
+        },
+        "state": {
+          "entity_type": "workout_set",
+          "entity_id": "00000000-0000-4000-8000-000000000010",
+          "parent_id": null,
+          "fields": {
+            "entry_id": "00000000-0000-4000-8000-000000000008",
+            "set_index": 0,
+            "weight_kg": null,
+            "reps": 12,
+            "memo": "",
+            "done": true
+          },
+          "deleted": false,
+          "created_at": "2026-11-08T12:30:00.000Z",
+          "updated_at": "2026-11-08T12:30:00.000Z",
+          "deleted_at": null,
+          "seq": 5
+        }
+      },
+      {
+        "change": {
+          "seq": 6,
+          "change_id": "00000000-0000-4000-8000-000000000011",
+          "entity_type": "body_record",
+          "entity_id": "00000000-0000-4000-8000-000000000012",
+          "parent_id": null,
+          "op": "create",
+          "fields": {
+            "date": "2026-11-07",
+            "measured_at": "2026-11-07T03:00:00.000Z",
+            "weight_kg": 71.3,
+            "body_fat_pct": 17.5,
+            "memo": "",
+            "source": "manual"
+          },
+          "changed_at": "2026-11-08T12:30:00.000Z",
+          "received_at": "2026-11-08T12:30:00.000Z",
+          "origin": "mcp",
+          "device_id": null
+        },
+        "state": {
+          "entity_type": "body_record",
+          "entity_id": "00000000-0000-4000-8000-000000000012",
+          "parent_id": null,
+          "fields": {
+            "date": "2026-11-07",
+            "measured_at": "2026-11-07T03:00:00.000Z",
+            "weight_kg": 71.3,
+            "body_fat_pct": 17.5,
+            "memo": "",
+            "source": "manual"
+          },
+          "deleted": false,
+          "created_at": "2026-11-08T12:30:00.000Z",
+          "updated_at": "2026-11-08T12:30:00.000Z",
+          "deleted_at": null,
+          "seq": 6
+        }
+      },
+      {
+        "change": {
+          "seq": 7,
+          "change_id": "00000000-0000-4000-8000-000000000013",
+          "entity_type": "injury",
+          "entity_id": "00000000-0000-4000-8000-000000000014",
+          "parent_id": null,
+          "op": "create",
+          "fields": {
+            "occurred_on": "2026-11-07",
+            "site": "shoulder_front",
+            "side": "right",
+            "exercise_id": "d41c7096-c246-4dfa-945a-e1cb329977a6",
+            "phase": "2セット目の下ろすとき",
+            "symptom": "肩の前がピリッとした",
+            "cause": "肘が開いていた",
+            "fix": "肘を45度にたたむ",
+            "status": "fixing",
+            "fixed_on": null
+          },
+          "changed_at": "2026-11-08T12:30:00.000Z",
+          "received_at": "2026-11-08T12:30:00.000Z",
+          "origin": "mcp",
+          "device_id": null
+        },
+        "state": {
+          "entity_type": "injury",
+          "entity_id": "00000000-0000-4000-8000-000000000014",
+          "parent_id": null,
+          "fields": {
+            "occurred_on": "2026-11-07",
+            "site": "shoulder_front",
+            "side": "right",
+            "exercise_id": "d41c7096-c246-4dfa-945a-e1cb329977a6",
+            "phase": "2セット目の下ろすとき",
+            "symptom": "肩の前がピリッとした",
+            "cause": "肘が開いていた",
+            "fix": "肘を45度にたたむ",
+            "status": "fixing",
+            "fixed_on": null
+          },
+          "deleted": false,
+          "created_at": "2026-11-08T12:30:00.000Z",
+          "updated_at": "2026-11-08T12:30:00.000Z",
+          "deleted_at": null,
+          "seq": 7
+        }
+      },
+      {
+        "change": {
+          "seq": 8,
+          "change_id": "00000000-0000-4000-8000-000000000015",
+          "entity_type": "injury_review",
+          "entity_id": "00000000-0000-4000-8000-000000000016",
+          "parent_id": null,
+          "op": "create",
+          "fields": {
+            "injury_id": "00000000-0000-4000-8000-000000000014",
+            "date": "2026-11-08",
+            "result": "not_yet",
+            "note": "少し違和感",
+            "exercise_id": null
+          },
+          "changed_at": "2026-11-08T12:30:00.000Z",
+          "received_at": "2026-11-08T12:30:00.000Z",
+          "origin": "mcp",
+          "device_id": null
+        },
+        "state": {
+          "entity_type": "injury_review",
+          "entity_id": "00000000-0000-4000-8000-000000000016",
+          "parent_id": null,
+          "fields": {
+            "injury_id": "00000000-0000-4000-8000-000000000014",
+            "date": "2026-11-08",
+            "result": "not_yet",
+            "note": "少し違和感",
+            "exercise_id": null
+          },
+          "deleted": false,
+          "created_at": "2026-11-08T12:30:00.000Z",
+          "updated_at": "2026-11-08T12:30:00.000Z",
+          "deleted_at": null,
+          "seq": 8
+        }
+      }
+    ],
+    "next_cursor": 8,
+    "has_more": false
+  }
+}

@@ -1,0 +1,221 @@
+// からだのタブの「回復マップ」（RECOVERY MAP // LIVE）。筋トレの部位ごとに、最後に鍛えた日と部位ごとの回復の日数で 3D の体を色分けする。
+// 色は、回復済みは緑、回復中は暖色（鍛えたばかりほど橙、回復が近いほど黄）、直している途中のケガは赤。空いている（回復済みの期限を過ぎた）・まだは灰色。
+// クラシックは藍の一色（#334）：回復中だけ藍（鍛えたばかりほど濃い）、ケガは赤、回復済みは色を付けない（一覧の印と文字は墨）。
+// Android は 3D（RecoveryMap3D.native.tsx）、描けないときと web（e2e）は 2D の図（前と後ろ。components/DayRecovery.tsx の RecoveryFigure2D）。
+// どちらも、鍛えたことのある部位とケガのある部位に引き出し線つきの札（部位と「あと1日」「回復済み」「空いて10日」。2026-11-15 ユーザーの要望：光っているだけでは分からない）。
+// 図の下は計器の読み出しのような一覧（1 部位 1 行、48dp。押すと SELECT //）。読み上げは図の部品を選べないので、一覧で同じことが分かる
+import { useCallback, useMemo, useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated';
+import type { Injury } from '@/db/repositories/injuries';
+import { siteOfPart } from '@/lib/bodyModel';
+import { DateKey, formatMonthDay, relativeDays } from '@/lib/date';
+import { siteLabel } from '@/lib/injuries';
+import {
+  fixingOn, idleMeshes, INJURY_RED, injuriesForPart, leadInjury, partEnglish, partOfMesh, PartRecovery, partRecoveries,
+  recoveryCalloutAnchor, recoveryColor, recoveryLegend, recoveryLevels, recoveryShortText, recoveryStatusText, restColor,
+} from '@/lib/recoveryMap';
+import type { TrainingSetRow } from '@/lib/training';
+import { colors, deco, isHud, lbl, overlayFill, recoveryPalette, rowOnFill, space } from '@/theme';
+import { Mono, ScanFrame } from './injuries';
+import { RecoveryFigure2D } from './DayRecovery';
+import { RecoveryCallout, RecoveryMap3D } from './RecoveryMap3D';
+import { T } from './Text';
+
+export type RecoveryInput = {
+  rows: TrainingSetRow[];
+  /** 部位の ID → 名前（非表示の部位も） */
+  partName: (bodyPartId: string) => string;
+  /** 非表示でない部位の名前（並びのまま） */
+  names: string[];
+  injuries: Injury[];
+};
+
+/** 「3日前」「今日」。一度もなければ「まだ」 */
+const agoText = (p: PartRecovery, date: DateKey) => (p.last == null ? 'まだ' : relativeDays(p.last, date));
+
+/**
+ * 部位の色（一覧の印と文字・札）：ケガがあれば赤、回復中は明るさの色、回復済みは緑、空いている・まだは灰色。
+ * クラシックは図の塗りと同じ藍の ramp（紙の上でも 4.5:1 以上）、回復済みは墨
+ */
+const partColor = (p: PartRecovery, hurt: boolean) => (hurt ? INJURY_RED : p.level > 0 ? recoveryColor(p.level, recoveryPalette) : restColor(p, recoveryPalette));
+
+/** 選んだもの：筋トレの部位か、どの部位にもあたらない部品（部位の名前を付け替えたときなど） */
+type Selection = { part: string } | { mesh: string } | null;
+
+/**
+ * 回復マップのカード（からだのタブのいちばん上。開いてすぐ見えるヒーロービュー）。見る日（からだのタブで選んだ日）までの記録で数える。
+ * どの部位も一度も鍛えていなければ出さない。
+ * 一覧は、はじめは回復中とケガの部位だけ（その下の体重・睡眠などの数字を押し下げないため。回復済み・空いている部位は図の緑・灰色で分かる）。
+ * 「すべての部位」で全部を出す
+ */
+export function RecoveryMapCard({ input, date }: { input: RecoveryInput; date: DateKey }) {
+  const reduced = useReducedMotion();
+  const list = useMemo(() => partRecoveries(input.rows, input.partName, input.names, date), [input, date]);
+  const levels = useMemo(() => recoveryLevels(list), [list]);
+  const idle = useMemo(() => idleMeshes(list), [list]);
+  const injuries = useMemo(() => fixingOn(input.injuries, date), [input.injuries, date]);
+  const hurtOf = useMemo(() => new Map(list.map((p) => [p.name, injuriesForPart(p, injuries)])), [list, injuries]);
+  // 札を付ける部位：鍛えたことのある部位とケガのある部位（一度も鍛えていない灰色の部位には付けない）。
+  // 並びは札があふれたときに先に出す順：ケガ → 回復中（鍛えたばかりの順）→ 最後に鍛えた日の新しい順
+  const marked = useMemo(() => {
+    const hurt = (p: PartRecovery) => (hurtOf.get(p.name)?.length ?? 0) > 0;
+    return list.filter((p) => p.last != null || hurt(p))
+      .sort((a, b) => Number(hurt(b)) - Number(hurt(a)) || b.level - a.level || (b.last ?? '').localeCompare(a.last ?? ''));
+  }, [list, hurtOf]);
+  const callouts = useMemo<RecoveryCallout[]>(() => marked.flatMap((p) => {
+    const hurt = hurtOf.get(p.name) ?? [];
+    const at = recoveryCalloutAnchor(p.name, hurt);
+    const lead = leadInjury(hurt);
+    if (!at) return [];
+    return [{
+      id: p.name, en: partEnglish(p.name), name: p.name, status: recoveryShortText(p),
+      injury: lead ? `▲ ${siteLabel(lead.site, lead.side)}` : null, color: partColor(p, hurt.length > 0),
+      anchor: at.anchor, facing: at.facing, hurt: hurt.length > 0, last: p.last ?? '',
+    }];
+  }), [marked, hurtOf]);
+  const [sel, setSel] = useState<Selection>(null);
+  const [all, setAll] = useState(false);
+  const part = sel && 'part' in sel ? list.find((p) => p.name === sel.part) ?? null : null;
+  const mesh = sel && 'mesh' in sel ? sel.mesh : null;
+  const selected = useMemo(() => (part ? part.meshes : mesh ? [mesh] : []), [part, mesh]);
+  const onPick = useCallback((m: string | null) => {
+    const p = m ? partOfMesh(m, list) : null;
+    setSel(p ? { part: p.name } : m ? { mesh: m } : null);
+  }, [list]);
+
+  if (list.every((p) => p.last == null)) return null;
+  const active = list.filter((p) => p.level > 0 || (hurtOf.get(p.name)?.length ?? 0) > 0);
+  // 選んだ部位は、一覧をたたんでいても出す（図で押した部位の行が見えるように）
+  const rows = all ? list : list.filter((p) => active.includes(p) || p.name === part?.name);
+  const recovering = list.filter((p) => p.level > 0);
+  const idleParts = list.filter((p) => p.idle);
+  const spoken = [
+    recoveryLegend(),
+    recovering.length > 0 ? `回復中の部位、${recovering.map((p) => `${p.name} あと${p.remaining}日`).join('、')}` : '回復中の部位はありません',
+    idleParts.length > 0 ? `空いている部位、${idleParts.map((p) => `${p.name} ${recoveryStatusText(p)}`).join('、')}` : '',
+    injuries.length > 0 ? `直している途中のケガ ${injuries.length}件` : '',
+  ].filter(Boolean).join('。');
+  const figure2D = (
+    <View style={s.figures} testID="recovery-2d">
+      <RecoveryFigure2D list={list} injuries={injuries} hurtOf={hurtOf} marked={marked} />
+    </View>
+  );
+
+  return (
+    <ScanFrame strong style={{ marginTop: space.l, paddingHorizontal: space.l, paddingTop: space.m, paddingBottom: space.s }} testID="recovery-map">
+      {/* 見出しをまとめて読む。出典のリンクは図の下（まとめて読む枠の外） */}
+      <View accessible accessibilityLabel={spoken} style={{ gap: space.xs }}>
+        <View style={s.head}>
+          {deco.enLabels ? <Mono color={colors.accent}>RECOVERY MAP // LIVE</Mono> : <T variant="labelL">回復マップ</T>}
+          {injuries.length > 0 && <Mono color={INJURY_RED}>{lbl(`▲ ${injuries.length} ALERT`, `ケガ ${injuries.length}件`)}</Mono>}
+        </View>
+      </View>
+      {RecoveryMap3D
+        ? <RecoveryMap3D levels={levels} idle={idle} injuries={injuries} selected={selected} onPick={onPick} callouts={callouts} fallback={figure2D} />
+        : figure2D}
+
+      <View style={s.readout} testID="recovery-list">
+        {rows.length === 0 && <T variant="bodyM" color={colors.sub} style={s.empty}>いま回復中の部位はありません</T>}
+        {rows.map((p) => {
+          const on = part?.name === p.name;
+          const hurt = hurtOf.get(p.name)?.length ?? 0;
+          // 左の印と ▲ はケガの赤、残りのバーと状態は回復の色（ケガがあっても回復のぐあいが分かるように）。
+          // 空いている・まだの英字は灰色の文字（印の灰色は文字には暗い）
+          const color = partColor(p, hurt > 0);
+          const load = partColor(p, false);
+          const en = p.level > 0 || (p.last != null && !p.idle) ? load : colors.sub;
+          return (
+            <Pressable
+              key={p.name} testID={`recovery-part-${p.name}`} accessibilityRole="button" accessibilityState={{ selected: on }}
+              accessibilityLabel={[p.name, p.last ? agoText(p, date) : 'まだ鍛えていない', p.last ? recoveryStatusText(p) : '', `2週間で ${p.sets}セット`, hurt > 0 ? `直している途中のケガ ${hurt}件` : ''].filter(Boolean).join('、')}
+              onPress={() => setSel(on ? null : { part: p.name })}
+              style={({ pressed }) => [s.row, on && s.rowOn, pressed && s.rowPressed]}
+            >
+              <View style={[s.mark, { backgroundColor: color }]} />
+              <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+                <View style={s.rowTop}>
+                  {deco.enLabels && <View style={{ width: 84 }}><Mono color={en} size={11}>{partEnglish(p.name)}</Mono></View>}
+                  <T variant="labelL" numberOfLines={1} style={{ flexShrink: 1 }}>{p.name}</T>
+                  {hurt > 0 && <T variant="labelM" color={INJURY_RED}>▲</T>}
+                  {/* 一度もなければ下の状態に「まだ」と出すので、ここは出さない */}
+                  {p.last && <T variant="bodyS" color={colors.sub} style={{ marginLeft: 'auto' }}>{agoText(p, date)}</T>}
+                </View>
+                <View style={s.rowBottom}>
+                  {/* 回復の残り（回復済み・まだは空） */}
+                  <View style={s.bar}><View style={[s.barFill, { width: `${Math.round(p.level * 100)}%`, backgroundColor: load }]} /></View>
+                  <T variant="bodyS" color={p.level > 0 ? load : colors.sub} numberOfLines={1}>{recoveryStatusText(p)}</T>
+                </View>
+              </View>
+            </Pressable>
+          );
+        })}
+        {list.length > active.length && (
+          <Pressable
+            accessibilityRole="button" accessibilityState={{ expanded: all }} accessibilityLabel={all ? '回復中だけにする' : `すべての部位（${list.length}）`}
+            onPress={() => setAll(!all)} style={s.more} testID="recovery-all"
+          >
+            {deco.enLabels && <Mono color={colors.accent}>{all ? '▲ CLOSE' : '▼ ALL'}</Mono>}
+            <T variant="labelL" color={colors.accent}>{all ? '回復中だけにする' : `すべての部位（${list.length}）`}</T>
+          </Pressable>
+        )}
+      </View>
+
+      {(part || mesh) && (
+        <Animated.View
+          key={part?.name ?? mesh!} entering={reduced ? undefined : FadeIn.duration(250)} style={s.pick} testID="recovery-select"
+          accessible accessibilityLiveRegion="polite"
+        >
+          <View style={s.pickHead}>
+            {deco.enLabels && <Mono color={colors.accent}>SELECT //</Mono>}
+            <T variant="labelL">{part ? part.name : meshLabel(mesh!)}</T>
+          </View>
+          {part ? (
+            <>
+              <T variant="bodyM">
+                {part.last ? `最後に鍛えた日 ${agoText(part, date)}（${formatMonthDay(part.last)}）` : 'まだ鍛えていません'}
+              </T>
+              {part.last && <T variant="bodyM">{`${recoveryStatusText(part)}（回復の目安 ${part.recoveryDays}日）`}</T>}
+              <T variant="bodyM">{`2週間のセット数 ${part.sets}セット`}</T>
+              {(hurtOf.get(part.name) ?? []).map((i) => (
+                <T key={i.id} variant="bodyM" color={INJURY_RED}>{`▲ ${siteLabel(i.site, i.side)}のケガを直している途中`}</T>
+              ))}
+            </>
+          ) : (
+            <T variant="bodyM" color={colors.sub}>この部分を鍛える部位はありません</T>
+          )}
+        </Animated.View>
+      )}
+    </ScanFrame>
+  );
+}
+
+/** どの部位にもあたらない部品の名前（三角筋の中部は部位のコードがないので「肩」） */
+function meshLabel(mesh: string): string {
+  const s = siteOfPart(mesh);
+  return s ? siteLabel(s.site, s.side) : '肩';
+}
+
+const s = StyleSheet.create({
+  head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  figures: { paddingTop: space.m, paddingBottom: space.s },
+  readout: { marginTop: space.s, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
+  row: {
+    minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: space.s, paddingVertical: 6, paddingHorizontal: space.xs,
+    borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line,
+  },
+  rowOn: { backgroundColor: rowOnFill },
+  rowPressed: { backgroundColor: isHud ? 'rgba(255,255,255,0.04)' : 'rgba(27,25,22,0.05)' },
+  rowTop: { flexDirection: 'row', alignItems: 'center', gap: space.s },
+  rowBottom: { flexDirection: 'row', alignItems: 'center', gap: space.s },
+  mark: { width: 4, alignSelf: 'stretch', borderRadius: 1 },
+  bar: { flex: 1, height: 3, backgroundColor: colors.line, borderRadius: 2, overflow: 'hidden' },
+  barFill: { height: 3 },
+  empty: { paddingVertical: space.m },
+  more: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.s },
+  pick: {
+    marginTop: space.s, gap: 2, backgroundColor: overlayFill, borderWidth: 1, borderColor: colors.accentMuted,
+    borderRadius: 8, paddingHorizontal: 10, paddingVertical: space.s,
+  },
+  pickHead: { flexDirection: 'row', alignItems: 'center', gap: space.s },
+});

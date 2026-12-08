@@ -1,0 +1,1079 @@
+{
+  "_comment": "今日のひとつの中身の選び方（apps/vision/modules/vision-nudge の TodayPicker）。docs/vision-design.md の「中身の選び方（日替わり）」。mix は日の番号（1970-01-01 が 0）から作る数で、JS の Math.imul と同じ 32 ビットの式",
+  "mix": [
+    {
+      "day_index": 0,
+      "value": 0
+    },
+    {
+      "day_index": 1,
+      "value": 2473152308
+    },
+    {
+      "day_index": 20788,
+      "value": 3114805531
+    },
+    {
+      "day_index": 20789,
+      "value": 1038158689
+    },
+    {
+      "day_index": 20790,
+      "value": 3830408505
+    },
+    {
+      "day_index": -1,
+      "value": 1089902945
+    }
+  ],
+  "cases": [
+    {
+      "name": "場面は日の番号で選ぶ（叶った0件は重み2）。一歩は開く先のあるものだけで回す",
+      "day": "2026-12-01",
+      "last": null,
+      "candidates": [
+        {
+          "id": "a3000000-0000-4000-8000-000000000003",
+          "text": "友人の集まりで、最近読んだ本の話をして面白がられている",
+          "short_name": "本の話",
+          "photo_uri": null,
+          "has_realized": false,
+          "steps": []
+        },
+        {
+          "id": "a1000000-0000-4000-8000-000000000001",
+          "text": "職場で新しく知ったことを話したら、「それ詳しく」と頼られている",
+          "short_name": "頼られる",
+          "photo_uri": null,
+          "has_realized": false,
+          "steps": [
+            {
+              "id": "s1-1",
+              "text": "気になった技術記事を1本読む",
+              "minutes": 5,
+              "target_kind": "url",
+              "target_url": "https://zenn.dev/",
+              "target_package": null,
+              "target_label": "Zenn のトレンド",
+              "sort_order": 0
+            },
+            {
+              "id": "s1-2",
+              "text": "読んだことを1行メモする",
+              "minutes": 5,
+              "target_kind": "none",
+              "target_url": null,
+              "target_package": null,
+              "target_label": null,
+              "sort_order": 1
+            },
+            {
+              "id": "s1-3",
+              "text": "Keep を開いて話のネタを見る",
+              "minutes": 5,
+              "target_kind": "app",
+              "target_url": null,
+              "target_package": "com.google.android.keep",
+              "target_label": "Keep",
+              "sort_order": 2
+            }
+          ]
+        },
+        {
+          "id": "a4000000-0000-4000-8000-000000000004",
+          "text": "ひとりの朝、15分だけ静かに本を読めている",
+          "short_name": null,
+          "photo_uri": null,
+          "has_realized": true,
+          "steps": [
+            {
+              "id": "s4-2",
+              "text": "Kindle で続きを開く",
+              "minutes": 5,
+              "target_kind": "app",
+              "target_url": null,
+              "target_package": "com.amazon.kindle",
+              "target_label": "Kindle",
+              "sort_order": 1
+            },
+            {
+              "id": "s4-1",
+              "text": "本を枕元に置く",
+              "minutes": 5,
+              "target_kind": "none",
+              "target_url": null,
+              "target_package": null,
+              "target_label": null,
+              "sort_order": 0
+            },
+            {
+              "id": "s4-3",
+              "text": "読みたい本の一覧を開く",
+              "minutes": 5,
+              "target_kind": "url",
+              "target_url": "https://www.amazon.co.jp/",
+              "target_package": "com.amazon.kindle",
+              "target_label": "読みたい本",
+              "sort_order": 2
+            }
+          ]
+        },
+        {
+          "id": "a2000000-0000-4000-8000-000000000002",
+          "text": "週末、子どもと公園で新しい遊びを教えている",
+          "short_name": null,
+          "photo_uri": "file:///data/user/0/x/files/photos/p2.jpg",
+          "has_realized": true,
+          "steps": [
+            {
+              "id": "s2-1",
+              "text": "遊びの案を1つ調べる",
+              "minutes": 5,
+              "target_kind": "none",
+              "target_url": null,
+              "target_package": null,
+              "target_label": null,
+              "sort_order": 0
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "aspiration_id": "a1000000-0000-4000-8000-000000000001",
+        "step_id": "s1-1"
+      }
+    },
+    {
+      "name": "次の日は一歩が回る",
+      "day": "2026-12-02",
+      "last": null,
+      "candidates": [
+        {
+          "id": "a3000000-0000-4000-8000-000000000003",
+          "text": "友人の集まりで、最近読んだ本の話をして面白がられている",
+          "short_name": "本の話",
+          "photo_uri": null,
+          "has_realized": false,
+          "steps": []
+        },
+        {
+          "id": "a1000000-0000-4000-8000-000000000001",
+          "text": "職場で新しく知ったことを話したら、「それ詳しく」と頼られている",
+          "short_name": "頼られる",
+          "photo_uri": null,
+          "has_realized": false,
+          "steps": [
+            {
+              "id": "s1-1",
+              "text": "気になった技術記事を1本読む",
+              "minutes": 5,
+              "target_kind": "url",
+              "target_url": "https://zenn.dev/",
+              "target_package": null,
+              "target_label": "Zenn のトレンド",
+              "sort_order": 0
+            },
+            {
+              "id": "s1-2",
+              "text": "読んだことを1行メモする",
+              "minutes": 5,
+              "target_kind": "none",
+              "target_url": null,
+              "target_package": null,
+              "target_label": null,
+              "sort_order": 1
+            },
+            {
+              "id": "s1-3",
+              "text": "Keep を開いて話のネタを見る",
+              "minutes": 5,
+              "target_kind": "app",
+              "target_url": null,
+              "target_package": "com.google.android.keep",
+              "target_label": "Keep",
+              "sort_order": 2
+            }
+          ]
+        },
+        {
+          "id": "a4000000-0000-4000-8000-000000000004",
+          "text": "ひとりの朝、15分だけ静かに本を読めている",
+          "short_name": null,
+          "photo_uri": null,
+          "has_realized": true,
+          "steps": [
+            {
+              "id": "s4-2",
+              "text": "Kindle で続きを開く",
+              "minutes": 5,
+              "target_kind": "app",
+              "target_url": null,
+              "target_package": "com.amazon.kindle",
+              "target_label": "Kindle",
+              "sort_order": 1
+            },
+            {
+              "id": "s4-1",
+              "text": "本を枕元に置く",
+              "minutes": 5,
+              "target_kind": "none",
+              "target_url": null,
+              "target_package": null,
+              "target_label": null,
+              "sort_order": 0
+            },
+            {
+              "id": "s4-3",
+              "text": "読みたい本の一覧を開く",
+              "minutes": 5,
+              "target_kind": "url",
+              "target_url": "https://www.amazon.co.jp/",
+              "target_package": "com.amazon.kindle",
+              "target_label": "読みたい本",
+              "sort_order": 2
+            }
+          ]
+        },
+        {
+          "id": "a2000000-0000-4000-8000-000000000002",
+          "text": "週末、子どもと公園で新しい遊びを教えている",
+          "short_name": null,
+          "photo_uri": "file:///data/user/0/x/files/photos/p2.jpg",
+          "has_realized": true,
+          "steps": [
+            {
+              "id": "s2-1",
+              "text": "遊びの案を1つ調べる",
+              "minutes": 5,
+              "target_kind": "none",
+              "target_url": null,
+              "target_package": null,
+              "target_label": null,
+              "sort_order": 0
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "aspiration_id": "a1000000-0000-4000-8000-000000000001",
+        "step_id": "s1-3"
+      }
+    },
+    {
+      "name": "渡す順に左右されない",
+      "day": "2026-12-01",
+      "last": null,
+      "candidates": [
+        {
+          "id": "a2000000-0000-4000-8000-000000000002",
+          "text": "週末、子どもと公園で新しい遊びを教えている",
+          "short_name": null,
+          "photo_uri": "file:///data/user/0/x/files/photos/p2.jpg",
+          "has_realized": true,
+          "steps": [
+            {
+              "id": "s2-1",
+              "text": "遊びの案を1つ調べる",
+              "minutes": 5,
+              "target_kind": "none",
+              "target_url": null,
+              "target_package": null,
+              "target_label": null,
+              "sort_order": 0
+            }
+          ]
+        },
+        {
+          "id": "a4000000-0000-4000-8000-000000000004",
+          "text": "ひとりの朝、15分だけ静かに本を読めている",
+          "short_name": null,
+          "photo_uri": null,
+          "has_realized": true,
+          "steps": [
+            {
+              "id": "s4-2",
+              "text": "Kindle で続きを開く",
+              "minutes": 5,
+              "target_kind": "app",
+              "target_url": null,
+              "target_package": "com.amazon.kindle",
+              "target_label": "Kindle",
+              "sort_order": 1
+            },
+            {
+              "id": "s4-1",
+              "text": "本を枕元に置く",
+              "minutes": 5,
+              "target_kind": "none",
+              "target_url": null,
+              "target_package": null,
+              "target_label": null,
+              "sort_order": 0
+            },
+            {
+              "id": "s4-3",
+              "text": "読みたい本の一覧を開く",
+              "minutes": 5,
+              "target_kind": "url",
+              "target_url": "https://www.amazon.co.jp/",
+              "target_package": "com.amazon.kindle",
+              "target_label": "読みたい本",
+              "sort_order": 2
+            }
+          ]
+        },
+        {
+          "id": "a1000000-0000-4000-8000-000000000001",
+          "text": "職場で新しく知ったことを話したら、「それ詳しく」と頼られている",
+          "short_name": "頼られる",
+          "photo_uri": null,
+          "has_realized": false,
+          "steps": [
+            {
+              "id": "s1-1",
+              "text": "気になった技術記事を1本読む",
+              "minutes": 5,
+              "target_kind": "url",
+              "target_url": "https://zenn.dev/",
+              "target_package": null,
+              "target_label": "Zenn のトレンド",
+              "sort_order": 0
+            },
+            {
+              "id": "s1-2",
+              "text": "読んだことを1行メモする",
+              "minutes": 5,
+              "target_kind": "none",
+              "target_url": null,
+              "target_package": null,
+              "target_label": null,
+              "sort_order": 1
+            },
+            {
+              "id": "s1-3",
+              "text": "Keep を開いて話のネタを見る",
+              "minutes": 5,
+              "target_kind": "app",
+              "target_url": null,
+              "target_package": "com.google.android.keep",
+              "target_label": "Keep",
+              "sort_order": 2
+            }
+          ]
+        },
+        {
+          "id": "a3000000-0000-4000-8000-000000000003",
+          "text": "友人の集まりで、最近読んだ本の話をして面白がられている",
+          "short_name": "本の話",
+          "photo_uri": null,
+          "has_realized": false,
+          "steps": []
+        }
+      ],
+      "expect": {
+        "aspiration_id": "a1000000-0000-4000-8000-000000000001",
+        "step_id": "s1-1"
+      }
+    },
+    {
+      "name": "最後に出した日が今日でなければ、その場面を避ける",
+      "day": "2026-12-02",
+      "last": {
+        "day": "2026-12-01",
+        "aspiration_id": "a1000000-0000-4000-8000-000000000001"
+      },
+      "candidates": [
+        {
+          "id": "a3000000-0000-4000-8000-000000000003",
+          "text": "友人の集まりで、最近読んだ本の話をして面白がられている",
+          "short_name": "本の話",
+          "photo_uri": null,
+          "has_realized": false,
+          "steps": []
+        },
+        {
+          "id": "a1000000-0000-4000-8000-000000000001",
+          "text": "職場で新しく知ったことを話したら、「それ詳しく」と頼られている",
+          "short_name": "頼られる",
+          "photo_uri": null,
+          "has_realized": false,
+          "steps": [
+            {
+              "id": "s1-1",
+              "text": "気になった技術記事を1本読む",
+              "minutes": 5,
+              "target_kind": "url",
+              "target_url": "https://zenn.dev/",
+              "target_package": null,
+              "target_label": "Zenn のトレンド",
+              "sort_order": 0
+            },
+            {
+              "id": "s1-2",
+              "text": "読んだことを1行メモする",
+              "minutes": 5,
+              "target_kind": "none",
+              "target_url": null,
+              "target_package": null,
+              "target_label": null,
+              "sort_order": 1
+            },
+            {
+              "id": "s1-3",
+              "text": "Keep を開いて話のネタを見る",
+              "minutes": 5,
+              "target_kind": "app",
+              "target_url": null,
+              "target_package": "com.google.android.keep",
+              "target_label": "Keep",
+              "sort_order": 2
+            }
+          ]
+        },
+        {
+          "id": "a4000000-0000-4000-8000-000000000004",
+          "text": "ひとりの朝、15分だけ静かに本を読めている",
+          "short_name": null,
+          "photo_uri": null,
+          "has_realized": true,
+          "steps": [
+            {
+              "id": "s4-2",
+              "text": "Kindle で続きを開く",
+              "minutes": 5,
+              "target_kind": "app",
+              "target_url": null,
+              "target_package": "com.amazon.kindle",
+              "target_label": "Kindle",
+              "sort_order": 1
+            },
+            {
+              "id": "s4-1",
+              "text": "本を枕元に置く",
+              "minutes": 5,
+              "target_kind": "none",
+              "target_url": null,
+              "target_package": null,
+              "target_label": null,
+              "sort_order": 0
+            },
+            {
+              "id": "s4-3",
+              "text": "読みたい本の一覧を開く",
+              "minutes": 5,
+              "target_kind": "url",
+              "target_url": "https://www.amazon.co.jp/",
+              "target_package": "com.amazon.kindle",
+              "target_label": "読みたい本",
+              "sort_order": 2
+            }
+          ]
+        },
+        {
+          "id": "a2000000-0000-4000-8000-000000000002",
+          "text": "週末、子どもと公園で新しい遊びを教えている",
+          "short_name": null,
+          "photo_uri": "file:///data/user/0/x/files/photos/p2.jpg",
+          "has_realized": true,
+          "steps": [
+            {
+              "id": "s2-1",
+              "text": "遊びの案を1つ調べる",
+              "minutes": 5,
+              "target_kind": "none",
+              "target_url": null,
+              "target_package": null,
+              "target_label": null,
+              "sort_order": 0
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "aspiration_id": "a3000000-0000-4000-8000-000000000003",
+        "step_id": null
+      }
+    },
+    {
+      "name": "同じ日は、どのアプリで出ても同じ場面",
+      "day": "2026-12-03",
+      "last": {
+        "day": "2026-12-03",
+        "aspiration_id": "a2000000-0000-4000-8000-000000000002"
+      },
+      "candidates": [
+        {
+          "id": "a3000000-0000-4000-8000-000000000003",
+          "text": "友人の集まりで、最近読んだ本の話をして面白がられている",
+          "short_name": "本の話",
+          "photo_uri": null,
+          "has_realized": false,
+          "steps": []
+        },
+        {
+          "id": "a1000000-0000-4000-8000-000000000001",
+          "text": "職場で新しく知ったことを話したら、「それ詳しく」と頼られている",
+          "short_name": "頼られる",
+          "photo_uri": null,
+          "has_realized": false,
+          "steps": [
+            {
+              "id": "s1-1",
+              "text": "気になった技術記事を1本読む",
+              "minutes": 5,
+              "target_kind": "url",
+              "target_url": "https://zenn.dev/",
+              "target_package": null,
+              "target_label": "Zenn のトレンド",
+              "sort_order": 0
+            },
+            {
+              "id": "s1-2",
+              "text": "読んだことを1行メモする",
+              "minutes": 5,
+              "target_kind": "none",
+              "target_url": null,
+              "target_package": null,
+              "target_label": null,
+              "sort_order": 1
+            },
+            {
+              "id": "s1-3",
+              "text": "Keep を開いて話のネタを見る",
+              "minutes": 5,
+              "target_kind": "app",
+              "target_url": null,
+              "target_package": "com.google.android.keep",
+              "target_label": "Keep",
+              "sort_order": 2
+            }
+          ]
+        },
+        {
+          "id": "a4000000-0000-4000-8000-000000000004",
+          "text": "ひとりの朝、15分だけ静かに本を読めている",
+          "short_name": null,
+          "photo_uri": null,
+          "has_realized": true,
+          "steps": [
+            {
+              "id": "s4-2",
+              "text": "Kindle で続きを開く",
+              "minutes": 5,
+              "target_kind": "app",
+              "target_url": null,
+              "target_package": "com.amazon.kindle",
+              "target_label": "Kindle",
+              "sort_order": 1
+            },
+            {
+              "id": "s4-1",
+              "text": "本を枕元に置く",
+              "minutes": 5,
+              "target_kind": "none",
+              "target_url": null,
+              "target_package": null,
+              "target_label": null,
+              "sort_order": 0
+            },
+            {
+              "id": "s4-3",
+              "text": "読みたい本の一覧を開く",
+              "minutes": 5,
+              "target_kind": "url",
+              "target_url": "https://www.amazon.co.jp/",
+              "target_package": "com.amazon.kindle",
+              "target_label": "読みたい本",
+              "sort_order": 2
+            }
+          ]
+        },
+        {
+          "id": "a2000000-0000-4000-8000-000000000002",
+          "text": "週末、子どもと公園で新しい遊びを教えている",
+          "short_name": null,
+          "photo_uri": "file:///data/user/0/x/files/photos/p2.jpg",
+          "has_realized": true,
+          "steps": [
+            {
+              "id": "s2-1",
+              "text": "遊びの案を1つ調べる",
+              "minutes": 5,
+              "target_kind": "none",
+              "target_url": null,
+              "target_package": null,
+              "target_label": null,
+              "sort_order": 0
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "aspiration_id": "a2000000-0000-4000-8000-000000000002",
+        "step_id": "s2-1"
+      }
+    },
+    {
+      "name": "今日出した場面が候補から消えていれば選び直す",
+      "day": "2026-12-03",
+      "last": {
+        "day": "2026-12-03",
+        "aspiration_id": "a2000000-0000-4000-8000-000000000002"
+      },
+      "candidates": [
+        {
+          "id": "a1000000-0000-4000-8000-000000000001",
+          "text": "職場で新しく知ったことを話したら、「それ詳しく」と頼られている",
+          "short_name": "頼られる",
+          "photo_uri": null,
+          "has_realized": false,
+          "steps": [
+            {
+              "id": "s1-1",
+              "text": "気になった技術記事を1本読む",
+              "minutes": 5,
+              "target_kind": "url",
+              "target_url": "https://zenn.dev/",
+              "target_package": null,
+              "target_label": "Zenn のトレンド",
+              "sort_order": 0
+            },
+            {
+              "id": "s1-2",
+              "text": "読んだことを1行メモする",
+              "minutes": 5,
+              "target_kind": "none",
+              "target_url": null,
+              "target_package": null,
+              "target_label": null,
+              "sort_order": 1
+            },
+            {
+              "id": "s1-3",
+              "text": "Keep を開いて話のネタを見る",
+              "minutes": 5,
+              "target_kind": "app",
+              "target_url": null,
+              "target_package": "com.google.android.keep",
+              "target_label": "Keep",
+              "sort_order": 2
+            }
+          ]
+        },
+        {
+          "id": "a3000000-0000-4000-8000-000000000003",
+          "text": "友人の集まりで、最近読んだ本の話をして面白がられている",
+          "short_name": "本の話",
+          "photo_uri": null,
+          "has_realized": false,
+          "steps": []
+        },
+        {
+          "id": "a4000000-0000-4000-8000-000000000004",
+          "text": "ひとりの朝、15分だけ静かに本を読めている",
+          "short_name": null,
+          "photo_uri": null,
+          "has_realized": true,
+          "steps": [
+            {
+              "id": "s4-2",
+              "text": "Kindle で続きを開く",
+              "minutes": 5,
+              "target_kind": "app",
+              "target_url": null,
+              "target_package": "com.amazon.kindle",
+              "target_label": "Kindle",
+              "sort_order": 1
+            },
+            {
+              "id": "s4-1",
+              "text": "本を枕元に置く",
+              "minutes": 5,
+              "target_kind": "none",
+              "target_url": null,
+              "target_package": null,
+              "target_label": null,
+              "sort_order": 0
+            },
+            {
+              "id": "s4-3",
+              "text": "読みたい本の一覧を開く",
+              "minutes": 5,
+              "target_kind": "url",
+              "target_url": "https://www.amazon.co.jp/",
+              "target_package": "com.amazon.kindle",
+              "target_label": "読みたい本",
+              "sort_order": 2
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "aspiration_id": "a1000000-0000-4000-8000-000000000001",
+        "step_id": "s1-1"
+      }
+    },
+    {
+      "name": "候補が1つだけなら、前の日と同じでも出す",
+      "day": "2026-12-02",
+      "last": {
+        "day": "2026-12-01",
+        "aspiration_id": "a1000000-0000-4000-8000-000000000001"
+      },
+      "candidates": [
+        {
+          "id": "a1000000-0000-4000-8000-000000000001",
+          "text": "職場で新しく知ったことを話したら、「それ詳しく」と頼られている",
+          "short_name": "頼られる",
+          "photo_uri": null,
+          "has_realized": false,
+          "steps": [
+            {
+              "id": "s1-1",
+              "text": "気になった技術記事を1本読む",
+              "minutes": 5,
+              "target_kind": "url",
+              "target_url": "https://zenn.dev/",
+              "target_package": null,
+              "target_label": "Zenn のトレンド",
+              "sort_order": 0
+            },
+            {
+              "id": "s1-2",
+              "text": "読んだことを1行メモする",
+              "minutes": 5,
+              "target_kind": "none",
+              "target_url": null,
+              "target_package": null,
+              "target_label": null,
+              "sort_order": 1
+            },
+            {
+              "id": "s1-3",
+              "text": "Keep を開いて話のネタを見る",
+              "minutes": 5,
+              "target_kind": "app",
+              "target_url": null,
+              "target_package": "com.google.android.keep",
+              "target_label": "Keep",
+              "sort_order": 2
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "aspiration_id": "a1000000-0000-4000-8000-000000000001",
+        "step_id": "s1-3"
+      }
+    },
+    {
+      "name": "一歩がない場面",
+      "day": "2026-12-03",
+      "last": null,
+      "candidates": [
+        {
+          "id": "a3000000-0000-4000-8000-000000000003",
+          "text": "友人の集まりで、最近読んだ本の話をして面白がられている",
+          "short_name": "本の話",
+          "photo_uri": null,
+          "has_realized": false,
+          "steps": []
+        },
+        {
+          "id": "a1000000-0000-4000-8000-000000000001",
+          "text": "職場で新しく知ったことを話したら、「それ詳しく」と頼られている",
+          "short_name": "頼られる",
+          "photo_uri": null,
+          "has_realized": false,
+          "steps": [
+            {
+              "id": "s1-1",
+              "text": "気になった技術記事を1本読む",
+              "minutes": 5,
+              "target_kind": "url",
+              "target_url": "https://zenn.dev/",
+              "target_package": null,
+              "target_label": "Zenn のトレンド",
+              "sort_order": 0
+            },
+            {
+              "id": "s1-2",
+              "text": "読んだことを1行メモする",
+              "minutes": 5,
+              "target_kind": "none",
+              "target_url": null,
+              "target_package": null,
+              "target_label": null,
+              "sort_order": 1
+            },
+            {
+              "id": "s1-3",
+              "text": "Keep を開いて話のネタを見る",
+              "minutes": 5,
+              "target_kind": "app",
+              "target_url": null,
+              "target_package": "com.google.android.keep",
+              "target_label": "Keep",
+              "sort_order": 2
+            }
+          ]
+        },
+        {
+          "id": "a4000000-0000-4000-8000-000000000004",
+          "text": "ひとりの朝、15分だけ静かに本を読めている",
+          "short_name": null,
+          "photo_uri": null,
+          "has_realized": true,
+          "steps": [
+            {
+              "id": "s4-2",
+              "text": "Kindle で続きを開く",
+              "minutes": 5,
+              "target_kind": "app",
+              "target_url": null,
+              "target_package": "com.amazon.kindle",
+              "target_label": "Kindle",
+              "sort_order": 1
+            },
+            {
+              "id": "s4-1",
+              "text": "本を枕元に置く",
+              "minutes": 5,
+              "target_kind": "none",
+              "target_url": null,
+              "target_package": null,
+              "target_label": null,
+              "sort_order": 0
+            },
+            {
+              "id": "s4-3",
+              "text": "読みたい本の一覧を開く",
+              "minutes": 5,
+              "target_kind": "url",
+              "target_url": "https://www.amazon.co.jp/",
+              "target_package": "com.amazon.kindle",
+              "target_label": "読みたい本",
+              "sort_order": 2
+            }
+          ]
+        },
+        {
+          "id": "a2000000-0000-4000-8000-000000000002",
+          "text": "週末、子どもと公園で新しい遊びを教えている",
+          "short_name": null,
+          "photo_uri": "file:///data/user/0/x/files/photos/p2.jpg",
+          "has_realized": true,
+          "steps": [
+            {
+              "id": "s2-1",
+              "text": "遊びの案を1つ調べる",
+              "minutes": 5,
+              "target_kind": "none",
+              "target_url": null,
+              "target_package": null,
+              "target_label": null,
+              "sort_order": 0
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "aspiration_id": "a3000000-0000-4000-8000-000000000003",
+        "step_id": null
+      }
+    },
+    {
+      "name": "開く先のある一歩を並び順に回す（1日目）",
+      "day": "2026-12-06",
+      "last": null,
+      "candidates": [
+        {
+          "id": "a4000000-0000-4000-8000-000000000004",
+          "text": "ひとりの朝、15分だけ静かに本を読めている",
+          "short_name": null,
+          "photo_uri": null,
+          "has_realized": true,
+          "steps": [
+            {
+              "id": "s4-2",
+              "text": "Kindle で続きを開く",
+              "minutes": 5,
+              "target_kind": "app",
+              "target_url": null,
+              "target_package": "com.amazon.kindle",
+              "target_label": "Kindle",
+              "sort_order": 1
+            },
+            {
+              "id": "s4-1",
+              "text": "本を枕元に置く",
+              "minutes": 5,
+              "target_kind": "none",
+              "target_url": null,
+              "target_package": null,
+              "target_label": null,
+              "sort_order": 0
+            },
+            {
+              "id": "s4-3",
+              "text": "読みたい本の一覧を開く",
+              "minutes": 5,
+              "target_kind": "url",
+              "target_url": "https://www.amazon.co.jp/",
+              "target_package": "com.amazon.kindle",
+              "target_label": "読みたい本",
+              "sort_order": 2
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "aspiration_id": "a4000000-0000-4000-8000-000000000004",
+        "step_id": "s4-3"
+      }
+    },
+    {
+      "name": "開く先のある一歩を並び順に回す（次の日）",
+      "day": "2026-12-07",
+      "last": null,
+      "candidates": [
+        {
+          "id": "a4000000-0000-4000-8000-000000000004",
+          "text": "ひとりの朝、15分だけ静かに本を読めている",
+          "short_name": null,
+          "photo_uri": null,
+          "has_realized": true,
+          "steps": [
+            {
+              "id": "s4-2",
+              "text": "Kindle で続きを開く",
+              "minutes": 5,
+              "target_kind": "app",
+              "target_url": null,
+              "target_package": "com.amazon.kindle",
+              "target_label": "Kindle",
+              "sort_order": 1
+            },
+            {
+              "id": "s4-1",
+              "text": "本を枕元に置く",
+              "minutes": 5,
+              "target_kind": "none",
+              "target_url": null,
+              "target_package": null,
+              "target_label": null,
+              "sort_order": 0
+            },
+            {
+              "id": "s4-3",
+              "text": "読みたい本の一覧を開く",
+              "minutes": 5,
+              "target_kind": "url",
+              "target_url": "https://www.amazon.co.jp/",
+              "target_package": "com.amazon.kindle",
+              "target_label": "読みたい本",
+              "sort_order": 2
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "aspiration_id": "a4000000-0000-4000-8000-000000000004",
+        "step_id": "s4-2"
+      }
+    },
+    {
+      "name": "開く先のある一歩がなければ、全部で回す",
+      "day": "2026-12-05",
+      "last": null,
+      "candidates": [
+        {
+          "id": "a2000000-0000-4000-8000-000000000002",
+          "text": "週末、子どもと公園で新しい遊びを教えている",
+          "short_name": null,
+          "photo_uri": "file:///data/user/0/x/files/photos/p2.jpg",
+          "has_realized": true,
+          "steps": [
+            {
+              "id": "s2-1",
+              "text": "遊びの案を1つ調べる",
+              "minutes": 5,
+              "target_kind": "none",
+              "target_url": null,
+              "target_package": null,
+              "target_label": null,
+              "sort_order": 0
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "aspiration_id": "a2000000-0000-4000-8000-000000000002",
+        "step_id": "s2-1"
+      }
+    },
+    {
+      "name": "候補が0件なら出さない",
+      "day": "2026-12-01",
+      "last": null,
+      "candidates": [],
+      "expect": null
+    }
+  ],
+  "day_clock": [
+    {
+      "at": "2026-12-01T00:00:00+09:00",
+      "day": "2026-11-30",
+      "day_index": 20787,
+      "minute": 0
+    },
+    {
+      "at": "2026-12-01T03:59:59+09:00",
+      "day": "2026-11-30",
+      "day_index": 20787,
+      "minute": 239
+    },
+    {
+      "at": "2026-12-01T04:00:00+09:00",
+      "day": "2026-12-01",
+      "day_index": 20788,
+      "minute": 240
+    },
+    {
+      "at": "2026-12-01T23:59:00+09:00",
+      "day": "2026-12-01",
+      "day_index": 20788,
+      "minute": 1439
+    },
+    {
+      "at": "2026-12-01T19:00:00Z",
+      "day": "2026-12-02",
+      "day_index": 20789,
+      "minute": 240
+    },
+    {
+      "at": "2027-01-01T03:00:00+09:00",
+      "day": "2026-12-31",
+      "day_index": 20818,
+      "minute": 180
+    },
+    {
+      "at": "2028-03-01T04:00:00+09:00",
+      "day": "2028-03-01",
+      "day_index": 21244,
+      "minute": 240
+    },
+    {
+      "at": "2028-02-29T12:00:00+09:00",
+      "day": "2028-02-29",
+      "day_index": 21243,
+      "minute": 720
+    },
+    {
+      "at": "1970-01-01T03:59:00+09:00",
+      "day": "1969-12-31",
+      "day_index": -1,
+      "minute": 239
+    }
+  ]
+}

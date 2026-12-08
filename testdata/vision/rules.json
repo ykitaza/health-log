@@ -1,0 +1,29 @@
+{
+  "description": "書く側が確かめる上限と、日付の区切り（日本時間の午前4時）。サーバー（services/vision）とアプリ（apps/vision）で同じ値にする",
+  "limits": {
+    "aspirations_per_user": 100,
+    "versions_per_aspiration": 50,
+    "steps_per_aspiration": 3,
+    "practices_per_aspiration": 5,
+    "moments_per_aspiration": 200,
+    "moments_shown": 20
+  },
+  "day_start_hour": 4,
+  "business_day": [
+    {
+      "at": "2026-12-01T18:59:59Z",
+      "expected": "2026-12-01",
+      "note": "日本時間 12/02 03:59 は前の日"
+    },
+    {
+      "at": "2026-12-01T19:00:00Z",
+      "expected": "2026-12-02",
+      "note": "日本時間 12/02 04:00 から次の日"
+    },
+    {
+      "at": "2026-12-01T12:00:00+09:00",
+      "expected": "2026-12-01"
+    }
+  ],
+  "limits_note": "steps_per_aspiration は すぐできる一歩（することに付けない一歩）の数。することの最初の一歩は、することごとに1つ"
+}

@@ -1,0 +1,57 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!--
+    この manifest は、アプリの manifest にまとめられる（kotoba-tts の <queries> と同じ）。
+    他のアプリの上に出すための許可。消されていないかは config plugin（app.plugin.js）が確かめる
+  -->
+  <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
+  <queries>
+    <!-- 出すアプリを選ぶ（listLaunchableApps）と、一歩の開く先のアプリを開くため（API 30 から要る） -->
+    <intent>
+      <action android:name="android.intent.action.MAIN" />
+      <category android:name="android.intent.category.LAUNCHER" />
+    </intent>
+    <!-- ホームアプリを知るため（ホームに戻ったら「見ていた時間」を切る） -->
+    <intent>
+      <action android:name="android.intent.action.MAIN" />
+      <category android:name="android.intent.category.HOME" />
+    </intent>
+    <!-- 一歩の開く先（https の URL） -->
+    <intent>
+      <action android:name="android.intent.action.VIEW" />
+      <category android:name="android.intent.category.BROWSABLE" />
+      <data android:scheme="https" />
+    </intent>
+  </queries>
+
+  <application>
+    <!-- 前に出たアプリのパッケージ名だけを受け取る。画面の中身は読まない（res/xml/vision_nudge_accessibility.xml） -->
+    <service
+      android:name="expo.modules.visionnudge.NudgeAccessibilityService"
+      android:exported="true"
+      android:label="@string/vision_nudge_service_label"
+      android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+      <intent-filter>
+        <action android:name="android.accessibilityservice.AccessibilityService" />
+      </intent-filter>
+      <meta-data
+        android:name="android.accessibilityservice"
+        android:resource="@xml/vision_nudge_accessibility" />
+    </service>
+
+    <!--
+      今日のひとつ（RN の部品 TodayOne）。透過のテーマで、最近のアプリに出さない。
+      アプリの本体のタスクを YouTube の上に持ってこないよう、別の taskAffinity にする
+    -->
+    <activity
+      android:name="expo.modules.visionnudge.TodayOneActivity"
+      android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|uiMode|smallestScreenSize"
+      android:excludeFromRecents="true"
+      android:exported="false"
+      android:launchMode="singleTask"
+      android:noHistory="true"
+      android:taskAffinity="${applicationId}.todayone"
+      android:theme="@style/Theme.VisionNudge.TodayOne"
+      android:windowSoftInputMode="adjustResize" />
+  </application>
+</manifest>

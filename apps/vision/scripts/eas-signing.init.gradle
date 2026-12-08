@@ -1,0 +1,27 @@
+// ローカルのビルドを、EAS と同じ keystore で署名する Gradle の init script（./gradlew -I で渡す）。
+// keystore は `eas credentials` で落とした credentials.json（既定: ~/.android-keys/vision/credentials.json。EAS_CREDENTIALS_JSON で変えられる）から読む。
+// android/ は prebuild のたびに作り直されるので、android/app/build.gradle は触らず、ここで debug の署名を差し替える（release も debug の署名を使う）。
+import groovy.json.JsonSlurper
+
+def credsPath = System.getenv('EAS_CREDENTIALS_JSON') ?: "${System.getProperty('user.home')}/.android-keys/vision/credentials.json"
+def credsFile = new File(credsPath)
+if (!credsFile.exists()) {
+  throw new GradleException("credentials.json がない: ${credsPath}（README の「ローカルでビルドする」を見る）")
+}
+def ks = new JsonSlurper().parse(credsFile).android.keystore
+
+gradle.afterProject { p ->
+  if (p.path == ':app') {
+    // EAS は versionCode を remote で数える（autoIncrement）。prebuild の android/ は 1 のままなので、
+    // 実機に入っている EAS の APK より小さいと adb install -r が INSTALL_FAILED_VERSION_DOWNGRADE で止まる。
+    // -PversionCode=N で合わせる（実機と同じ N なら上書きでき、次の EAS のビルドも入る）
+    def vc = p.findProperty('versionCode')
+    if (vc) p.android.defaultConfig.versionCode = (vc as Integer)
+    p.android.signingConfigs.debug {
+      storeFile new File(credsFile.parentFile, ks.keystorePath)
+      storePassword ks.keystorePassword
+      keyAlias ks.keyAlias
+      keyPassword ks.keyPassword
+    }
+  }
+}

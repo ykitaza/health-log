@@ -1,0 +1,34 @@
+{
+  "description": "細かい筋肉（種目に付ける主・補助の筋肉。#376）の表。アプリの lib/muscles.ts とサーバーの training/domain/muscles.py が同じ表を持つことを、両方のテストで確かめる。code は同期・MCP で使う名前（ケガの部位のコードと同じ綴りのものはそろえた）、name は画面の名前、group はまとまり（部位の量・推移の 6 軸）。group_from_secondary が false の筋肉は、補助のときにまとまりに足さない（前腕：握りの補助で上腕＝腕の量が増えて見えないように。主のとき（リストカールなど）は腕に足す）。part_muscles は、筋肉を決めていない種目（初期の種目でないもの・部位を変えた初期の種目・補助の部位を変えた初期の種目）の筋肉を、部位の名前（前後の空白は除く）から決める表。補助の部位（secondary_part_ids）も同じ表で補助の筋肉にする。表にない名前（首など）は筋肉なし（数えない）",
+  "muscles": [
+    { "code": "chest", "name": "大胸筋", "group": "胸", "group_from_secondary": true },
+    { "code": "lats", "name": "広背筋", "group": "背中", "group_from_secondary": true },
+    { "code": "trapezius", "name": "僧帽筋", "group": "背中", "group_from_secondary": true },
+    { "code": "lower_back", "name": "腰（脊柱起立筋）", "group": "背中", "group_from_secondary": true },
+    { "code": "shoulder_front", "name": "肩の前", "group": "肩", "group_from_secondary": true },
+    { "code": "shoulder_side", "name": "肩の横", "group": "肩", "group_from_secondary": true },
+    { "code": "shoulder_rear", "name": "肩の後ろ", "group": "肩", "group_from_secondary": true },
+    { "code": "biceps", "name": "上腕二頭筋", "group": "腕", "group_from_secondary": true },
+    { "code": "triceps", "name": "上腕三頭筋", "group": "腕", "group_from_secondary": true },
+    { "code": "forearm", "name": "前腕", "group": "腕", "group_from_secondary": false },
+    { "code": "abs", "name": "腹直筋", "group": "腹", "group_from_secondary": true },
+    { "code": "obliques", "name": "腹斜筋", "group": "腹", "group_from_secondary": true },
+    { "code": "glutes", "name": "お尻", "group": "脚", "group_from_secondary": true },
+    { "code": "quads", "name": "もも前", "group": "脚", "group_from_secondary": true },
+    { "code": "hamstrings", "name": "もも裏", "group": "脚", "group_from_secondary": true },
+    { "code": "adductors", "name": "内もも", "group": "脚", "group_from_secondary": true },
+    { "code": "abductors", "name": "外もも", "group": "脚", "group_from_secondary": true },
+    { "code": "calves", "name": "ふくらはぎ", "group": "脚", "group_from_secondary": true }
+  ],
+  "part_muscles": {
+    "胸": ["chest"],
+    "背中": ["lats", "trapezius", "lower_back"],
+    "肩": ["shoulder_front", "shoulder_side", "shoulder_rear"],
+    "脚": ["quads", "hamstrings", "glutes", "calves"],
+    "上腕二頭筋": ["biceps"],
+    "上腕三頭筋": ["triceps"],
+    "腕": ["biceps", "triceps"],
+    "腹筋": ["abs", "obliques"],
+    "腹": ["abs", "obliques"]
+  }
+}

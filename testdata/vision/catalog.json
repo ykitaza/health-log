@@ -1,0 +1,19 @@
+{
+  "description": "なりたい自分（vision）の名前空間と決まった ID。出すアプリ（nudge_app）の ID は uuid5(namespace, package_name)（ID は小文字）。出さない時間（nudge_setting）の ID は current",
+  "namespace": "5d2c8e1a-7b3f-4a9e-8c6d-1f0e2b4a6c8d",
+  "nudge_setting_id": "current",
+  "nudge_app_ids": [
+    {
+      "package_name": "com.google.android.youtube",
+      "expected": "f47eb91e-6e30-5b77-9593-3c6d946b7d7d"
+    },
+    {
+      "package_name": "com.twitter.android",
+      "expected": "246b40d5-ced3-5658-934d-e7e6d796d9ea"
+    },
+    {
+      "package_name": "jp.co.yahoo.android.yjtop",
+      "expected": "4283c520-c76e-5ca3-b629-9248155c077e"
+    }
+  ]
+}

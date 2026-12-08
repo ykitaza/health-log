@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!-- 端末の「ユーザー補助」の一覧と説明に出る -->
+  <string name="vision_nudge_service_label">ひのめ（今日のひとつ）</string>
+  <string name="vision_nudge_accessibility_description">登録したアプリを開いたときに「今日のひとつ」を出すため、どのアプリを開いたかだけを使います。画面の中身は読みません。記録も送りません。</string>
+</resources>

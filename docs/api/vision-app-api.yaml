@@ -1,0 +1,1303 @@
+# ひのめ アプリ用 API（同期）。設計は docs/vision-design.md。
+# services/vision/scripts/gen_openapi.py で作る（直接は直さない）。
+openapi: 3.1.0
+info:
+  title: ひのめ アプリ用 API
+  version: 0.1.0
+  description: 'スマホアプリ（ひのめ、apps/vision）の同期の API。設計は docs/vision-design.md の「データ」。
+
+
+    - 形は KARADA のアプリ用 API（docs/api/app-api.yaml）の同期と同じ。テーブルと変更の番号は KARADA・ことばと別（VisionTable）
+
+    - 認可：KARADA と同じ Cognito のアプリ用クライアント（torelog-app）のアクセストークン。scope は torelog-api/training.*
+
+    - 利用者はトークンの sub で決まる。本文や URL に利用者の ID は入れない
+
+    - 時刻は UTC の RFC 3339（ミリ秒まで）。日付は日本時間（午前4時で区切る）
+
+    - 流量の制限：1秒2回・瞬間10回。超えると 429
+
+    - 写真そのものは送らない（端末だけに置く。photo は大きさと置き場所だけ）'
+servers:
+- url: https://{apiId}.execute-api.ap-northeast-1.amazonaws.com
+  description: cdk deploy の出力 VisionAppApiUrl（SSM /cognito-study/vision/app/api-url）
+  variables:
+    apiId:
+      default: xxxxxxxxxx
+security: []
+paths:
+  /v1/sync/changes:
+    post:
+      operationId: pushChanges
+      summary: 端末の変更を送る（まとめて、冪等）
+      description: '1回に25件まで、本文は 64KB（65536 バイト）まで。1件ごとに accepted・duplicate・rejected を返す。rejected があっても、ほかの変更は受け付ける。
+
+        応答を受け取れなかったときは、同じ change_id のまま送り直す。'
+      security:
+      - cognito:
+        - torelog-api/training.write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PushRequest'
+      responses:
+        '200':
+          description: 1件ごとの結果
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PushResponse'
+        '400':
+          description: 本文の形が違う（JSON でない、changes が26件以上、change_id の重複など）。1件も受け付けていない
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '413':
+          description: 本文が 64KB を超える。1件も受け付けていない。changes を分けて送る
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    get:
+      operationId: pullChanges
+      summary: カーソル以降の変更を受け取る（ページ送り）
+      description: seq が after より大きい変更を、seq の順に返す。読める scope のない種類は飛ばす。
+      security:
+      - cognito:
+        - torelog-api/training.read
+      parameters:
+      - name: after
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 500
+          default: 100
+      responses:
+        '200':
+          description: 変更と、当てはめたあとの状態
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChangesPage'
+        '400':
+          description: after・limit が範囲の外
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/sync/snapshot:
+    get:
+      operationId: getSnapshot
+      summary: 初回の全件の取得
+      description: '今の状態を全部返す（消えたものも deleted: true で返す）。最初のページの cursor を覚え、全部読んだら /v1/sync/changes?after=cursor を読む。'
+      security:
+      - cognito:
+        - torelog-api/training.read
+      parameters:
+      - name: page_token
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 2000
+        description: 前のページの next_page_token
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 500
+          default: 200
+      responses:
+        '200':
+          description: 今の状態
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SnapshotPage'
+        '400':
+          description: page_token が壊れている、ほかの人のもの、limit が範囲の外
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+components:
+  securitySchemes:
+    cognito:
+      type: oauth2
+      description: Cognito のマネージドログイン（パスキー）。認可コード＋PKCE。毎回 prompt=login を付ける
+      flows:
+        authorizationCode:
+          authorizationUrl: https://oidc-study-{account}.auth.ap-northeast-1.amazoncognito.com/oauth2/authorize
+          tokenUrl: https://oidc-study-{account}.auth.ap-northeast-1.amazoncognito.com/oauth2/token
+          refreshUrl: https://oidc-study-{account}.auth.ap-northeast-1.amazoncognito.com/oauth2/token
+          scopes:
+            openid: OIDC
+            torelog-api/training.read: ひのめの記録を読む（KARADA の筋トレと同じ scope）
+            torelog-api/training.write: ひのめの記録を書く（同上）
+  responses:
+    Unauthorized:
+      description: トークンがない、期限切れ、issuer か audience が違う（ID トークンや認可API のトークンを含む）
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/GatewayError'
+    Forbidden:
+      description: ルートに要る scope がない
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/GatewayError'
+    TooManyRequests:
+      description: 流量の制限を超えた
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/GatewayError'
+    InternalError:
+      description: サーバーの不具合。少し待って送り直す（送信は冪等なので同じ本文でよい）
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    EntityType:
+      type: string
+      enum:
+      - aspiration
+      - aspiration_version
+      - small_step
+      - realized_moment
+      - nudge_app
+      - nudge_setting
+      - photo
+      - photo_proposal
+      - practice
+      description: 対象の種類。どれも torelog-api/training.* の scope で扱う
+    AspirationFields:
+      additionalProperties: false
+      properties:
+        text:
+          maxLength: 300
+          minLength: 1
+          type: string
+        reaction:
+          maxLength: 300
+          minLength: 0
+          type: string
+        why:
+          maxLength: 1000
+          minLength: 0
+          type: string
+        category:
+          anyOf:
+          - enum:
+            - work
+            - family
+            - friends
+            - solo
+            - other
+            type: string
+          - type: 'null'
+        short_name:
+          maxLength: 40
+          minLength: 0
+          type: string
+        self_image:
+          anyOf:
+          - maxLength: 200
+            minLength: 0
+            type: string
+          - type: 'null'
+        photo_id:
+          anyOf:
+          - pattern: ^[A-Za-z0-9_-]{1,64}$
+            type: string
+          - type: 'null'
+        hidden:
+          type: boolean
+        origin:
+          enum:
+          - user
+          - claude
+          type: string
+      type: object
+      description: なりたい場面1つ。言葉の5つ（text・reaction・why・short_name・self_image）は組で送り、変えるときは版（aspiration_version）を1件足す。self_image
+        は そのときの自分（その場面でできること・どんな人か）。消すときは、版・そのためにすること・小さな一歩・叶った瞬間の delete も同じ送信に入れる。1人100件まで。create で要る項目：text・origin
+    AspirationVersionFields:
+      $defs:
+        PracticeDraftFields:
+          additionalProperties: false
+          description: 版の practices の1つ（そのためにすることの案）。
+          properties:
+            text:
+              maxLength: 100
+              minLength: 1
+              type: string
+            first_step:
+              anyOf:
+              - $ref: '#/$defs/StepDraftFields'
+              - type: 'null'
+              default: null
+          required:
+          - text
+          type: object
+        StepDraftFields:
+          additionalProperties: false
+          description: 版の practices の中の、最初の一歩の案（small_step と同じ範囲）。
+          properties:
+            text:
+              maxLength: 100
+              minLength: 1
+              type: string
+            minutes:
+              default: 5
+              maximum: 60
+              minimum: 1
+              type: integer
+            target_kind:
+              default: none
+              enum:
+              - none
+              - url
+              - app
+              type: string
+            target_url:
+              default: ''
+              maxLength: 2000
+              minLength: 0
+              type: string
+            target_package:
+              default: ''
+              maxLength: 200
+              minLength: 0
+              type: string
+            target_label:
+              default: ''
+              maxLength: 60
+              minLength: 0
+              type: string
+          required:
+          - text
+          type: object
+      additionalProperties: false
+      properties:
+        aspiration_id:
+          pattern: ^[A-Za-z0-9_-]{1,64}$
+          type: string
+        kind:
+          enum:
+          - written
+          - rewritten
+          - claude_drafted
+          - claude_reviewed
+          type: string
+        text:
+          maxLength: 300
+          minLength: 1
+          type: string
+        reaction:
+          maxLength: 300
+          minLength: 0
+          type: string
+        why:
+          maxLength: 1000
+          minLength: 0
+          type: string
+        short_name:
+          maxLength: 40
+          minLength: 0
+          type: string
+        self_image:
+          anyOf:
+          - maxLength: 200
+            minLength: 0
+            type: string
+          - type: 'null'
+        note:
+          maxLength: 300
+          minLength: 0
+          type: string
+        status:
+          enum:
+          - proposed
+          - adopted
+          - kept
+          type: string
+        decided_at:
+          anyOf:
+          - type: string
+          - type: 'null'
+        practices:
+          anyOf:
+          - items:
+              $ref: '#/$defs/PracticeDraftFields'
+            maxItems: 5
+            type: array
+          - type: 'null'
+      type: object
+      description: 言葉の版。本人が書いた版（written・rewritten）は adopted で作る。Claude の版（claude_drafted・claude_reviewed）はproposed で届き、アプリは
+        status・decided_at だけを変える。practices（そのためにすることの案。最初の一歩の案は small_step と同じ決まり）は Claude の版だけが持ち、null は「することは変えない」。場面と一緒に消す。1つの場面に50件まで。create
+        で要る項目：aspiration_id・kind・text・status
+    PracticeFields:
+      additionalProperties: false
+      properties:
+        aspiration_id:
+          pattern: ^[A-Za-z0-9_-]{1,64}$
+          type: string
+        text:
+          maxLength: 100
+          minLength: 1
+          type: string
+        sort_order:
+          maximum: 100000
+          minimum: 0
+          type: integer
+      type: object
+      description: そのためにすること（続ける練習・学ぶこと。済んだ・進み具合は持たない）。最初の一歩は small_step の practice_id で指す。消すときは、その一歩の delete も同じ送信に入れる。場面と一緒に消す。1つの場面に5つまで。create
+        で要る項目：aspiration_id・text
+    SmallStepFields:
+      additionalProperties: false
+      properties:
+        aspiration_id:
+          pattern: ^[A-Za-z0-9_-]{1,64}$
+          type: string
+        text:
+          maxLength: 100
+          minLength: 1
+          type: string
+        target_kind:
+          enum:
+          - none
+          - url
+          - app
+          type: string
+        target_url:
+          anyOf:
+          - maxLength: 2000
+            minLength: 0
+            type: string
+          - type: 'null'
+        target_package:
+          anyOf:
+          - maxLength: 200
+            minLength: 0
+            type: string
+          - type: 'null'
+        target_label:
+          maxLength: 60
+          minLength: 0
+          type: string
+        minutes:
+          maximum: 60
+          minimum: 1
+          type: integer
+        sort_order:
+          maximum: 100000
+          minimum: 0
+          type: integer
+        last_done_on:
+          anyOf:
+          - type: string
+          - type: 'null'
+        practice_id:
+          anyOf:
+          - pattern: ^[A-Za-z0-9_-]{1,64}$
+            type: string
+          - type: 'null'
+      type: object
+      description: 小さな一歩。target_kind が url なら target_url（https かアプリのリンク）、app なら target_package。practice_id があれば、そのためにすることの最初の一歩（することごとに1つ。読む側は並び順の先頭1つ）。null
+        は すぐできる一歩（1つの場面に3つまで。読む側は並び順の先頭3つ）。場面と一緒に消す。create で要る項目：aspiration_id・text・target_kind
+    RealizedMomentFields:
+      additionalProperties: false
+      properties:
+        aspiration_id:
+          pattern: ^[A-Za-z0-9_-]{1,64}$
+          type: string
+        happened_on:
+          type: string
+        note:
+          maxLength: 300
+          minLength: 0
+          type: string
+        photo_id:
+          anyOf:
+          - pattern: ^[A-Za-z0-9_-]{1,64}$
+            type: string
+          - type: 'null'
+      type: object
+      description: 叶った瞬間1回。場面と一緒に消す。1つの場面に200件まで。create で要る項目：aspiration_id・happened_on
+    NudgeAppFields:
+      additionalProperties: false
+      properties:
+        package_name:
+          maxLength: 200
+          minLength: 1
+          type: string
+        label:
+          maxLength: 60
+          minLength: 1
+          type: string
+        mode:
+          enum:
+          - first_of_day
+          - after_20min
+          - every_time
+          - 'off'
+          type: string
+        sort_order:
+          maximum: 100000
+          minimum: 0
+          type: integer
+      type: object
+      description: 今日のひとつを出すアプリ1つ。entity_id は uuid5(vision の名前空間, package_name)（testdata/vision/catalog.json）。create で要る項目：package_name・label・mode
+    NudgeSettingFields:
+      additionalProperties: false
+      properties:
+        quiet_start:
+          anyOf:
+          - pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
+            type: string
+          - type: 'null'
+        quiet_end:
+          anyOf:
+          - pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
+            type: string
+          - type: 'null'
+      type: object
+      description: 出さない時間（1人に1つ。entity_id は current）。アプリからは create・update・restore だけ。create で要る項目：なし
+    PhotoFields:
+      additionalProperties: false
+      properties:
+        width:
+          maximum: 20000
+          minimum: 1
+          type: integer
+        height:
+          maximum: 20000
+          minimum: 1
+          type: integer
+        storage:
+          enum:
+          - device
+          - s3
+          type: string
+        object_key:
+          anyOf:
+          - maxLength: 1024
+            minLength: 0
+            type: string
+          - type: 'null'
+        credit:
+          anyOf:
+          - maxLength: 200
+            minLength: 0
+            type: string
+          - type: 'null'
+        source_url:
+          anyOf:
+          - maxLength: 2000
+            minLength: 0
+            type: string
+          - type: 'null'
+      type: object
+      description: 写真の情報（写真そのものは入れない。v1 は storage が device だけ）。URL から選んだ写真は credit（クレジット）と source_url（元のページ。https）を持つ。create
+        で要る項目：width・height・storage
+    PhotoProposalFields:
+      additionalProperties: false
+      properties:
+        aspiration_id:
+          pattern: ^[A-Za-z0-9_-]{1,64}$
+          type: string
+        image_url:
+          maxLength: 2000
+          minLength: 1
+          type: string
+        credit:
+          maxLength: 200
+          minLength: 1
+          type: string
+        source_page_url:
+          anyOf:
+          - maxLength: 2000
+            minLength: 0
+            type: string
+          - type: 'null'
+        note:
+          maxLength: 300
+          minLength: 0
+          type: string
+        status:
+          enum:
+          - proposed
+          - adopted
+          - kept
+          type: string
+        decided_at:
+          anyOf:
+          - type: string
+          - type: 'null'
+      type: object
+      description: 届いた写真（MCP の suggest_photo が作る。画像の URL・クレジット・元のページは https で、サーバーは取りに行かない）。アプリからは update（status・decided_at
+        だけ）と、場面と一緒に消す delete だけ。1つの場面に50件まで。create で要る項目：aspiration_id・image_url・credit・status
+    AspirationChange:
+      type: object
+      additionalProperties: false
+      required:
+      - change_id
+      - entity_type
+      - entity_id
+      - op
+      - changed_at
+      properties:
+        entity_type:
+          type: string
+          const: aspiration
+        change_id:
+          type: string
+          format: uuid
+          description: 変更の ID。送り直すときも同じ値にする（冪等）
+        entity_id:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: ^[A-Za-z0-9_-]+$
+          description: 対象の ID（UUID）
+        parent_id:
+          type: 'null'
+          description: vision の種類は親と一緒に保存しない（子は aspiration_id で指す）。null か省く
+        op:
+          type: string
+          enum:
+          - create
+          - update
+          - delete
+          - restore
+          description: アプリから送れる op：create・update・delete・restore
+        changed_at:
+          type: string
+          format: date-time
+          description: 端末で変えた時刻（UTC、ミリ秒まで）
+          example: '2026-11-08T03:15:22.123Z'
+        origin:
+          type: string
+          enum:
+          - app
+          - import
+          default: app
+          description: app は手入力、import は Health Connect の取り込み
+        fields:
+          $ref: '#/components/schemas/AspirationFields'
+          description: create・update の項目。delete・restore には入れない
+    AspirationVersionChange:
+      type: object
+      additionalProperties: false
+      required:
+      - change_id
+      - entity_type
+      - entity_id
+      - op
+      - changed_at
+      properties:
+        entity_type:
+          type: string
+          const: aspiration_version
+        change_id:
+          type: string
+          format: uuid
+          description: 変更の ID。送り直すときも同じ値にする（冪等）
+        entity_id:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: ^[A-Za-z0-9_-]+$
+          description: 対象の ID（UUID）
+        parent_id:
+          type: 'null'
+          description: vision の種類は親と一緒に保存しない（子は aspiration_id で指す）。null か省く
+        op:
+          type: string
+          enum:
+          - create
+          - update
+          - delete
+          - restore
+          description: アプリから送れる op：create・update・delete・restore
+        changed_at:
+          type: string
+          format: date-time
+          description: 端末で変えた時刻（UTC、ミリ秒まで）
+          example: '2026-11-08T03:15:22.123Z'
+        origin:
+          type: string
+          enum:
+          - app
+          - import
+          default: app
+          description: app は手入力、import は Health Connect の取り込み
+        fields:
+          $ref: '#/components/schemas/AspirationVersionFields'
+          description: create・update の項目。delete・restore には入れない
+    PracticeChange:
+      type: object
+      additionalProperties: false
+      required:
+      - change_id
+      - entity_type
+      - entity_id
+      - op
+      - changed_at
+      properties:
+        entity_type:
+          type: string
+          const: practice
+        change_id:
+          type: string
+          format: uuid
+          description: 変更の ID。送り直すときも同じ値にする（冪等）
+        entity_id:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: ^[A-Za-z0-9_-]+$
+          description: 対象の ID（UUID）
+        parent_id:
+          type: 'null'
+          description: vision の種類は親と一緒に保存しない（子は aspiration_id で指す）。null か省く
+        op:
+          type: string
+          enum:
+          - create
+          - update
+          - delete
+          - restore
+          description: アプリから送れる op：create・update・delete・restore
+        changed_at:
+          type: string
+          format: date-time
+          description: 端末で変えた時刻（UTC、ミリ秒まで）
+          example: '2026-11-08T03:15:22.123Z'
+        origin:
+          type: string
+          enum:
+          - app
+          - import
+          default: app
+          description: app は手入力、import は Health Connect の取り込み
+        fields:
+          $ref: '#/components/schemas/PracticeFields'
+          description: create・update の項目。delete・restore には入れない
+    SmallStepChange:
+      type: object
+      additionalProperties: false
+      required:
+      - change_id
+      - entity_type
+      - entity_id
+      - op
+      - changed_at
+      properties:
+        entity_type:
+          type: string
+          const: small_step
+        change_id:
+          type: string
+          format: uuid
+          description: 変更の ID。送り直すときも同じ値にする（冪等）
+        entity_id:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: ^[A-Za-z0-9_-]+$
+          description: 対象の ID（UUID）
+        parent_id:
+          type: 'null'
+          description: vision の種類は親と一緒に保存しない（子は aspiration_id で指す）。null か省く
+        op:
+          type: string
+          enum:
+          - create
+          - update
+          - delete
+          - restore
+          description: アプリから送れる op：create・update・delete・restore
+        changed_at:
+          type: string
+          format: date-time
+          description: 端末で変えた時刻（UTC、ミリ秒まで）
+          example: '2026-11-08T03:15:22.123Z'
+        origin:
+          type: string
+          enum:
+          - app
+          - import
+          default: app
+          description: app は手入力、import は Health Connect の取り込み
+        fields:
+          $ref: '#/components/schemas/SmallStepFields'
+          description: create・update の項目。delete・restore には入れない
+    RealizedMomentChange:
+      type: object
+      additionalProperties: false
+      required:
+      - change_id
+      - entity_type
+      - entity_id
+      - op
+      - changed_at
+      properties:
+        entity_type:
+          type: string
+          const: realized_moment
+        change_id:
+          type: string
+          format: uuid
+          description: 変更の ID。送り直すときも同じ値にする（冪等）
+        entity_id:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: ^[A-Za-z0-9_-]+$
+          description: 対象の ID（UUID）
+        parent_id:
+          type: 'null'
+          description: vision の種類は親と一緒に保存しない（子は aspiration_id で指す）。null か省く
+        op:
+          type: string
+          enum:
+          - create
+          - update
+          - delete
+          - restore
+          description: アプリから送れる op：create・update・delete・restore
+        changed_at:
+          type: string
+          format: date-time
+          description: 端末で変えた時刻（UTC、ミリ秒まで）
+          example: '2026-11-08T03:15:22.123Z'
+        origin:
+          type: string
+          enum:
+          - app
+          - import
+          default: app
+          description: app は手入力、import は Health Connect の取り込み
+        fields:
+          $ref: '#/components/schemas/RealizedMomentFields'
+          description: create・update の項目。delete・restore には入れない
+    NudgeAppChange:
+      type: object
+      additionalProperties: false
+      required:
+      - change_id
+      - entity_type
+      - entity_id
+      - op
+      - changed_at
+      properties:
+        entity_type:
+          type: string
+          const: nudge_app
+        change_id:
+          type: string
+          format: uuid
+          description: 変更の ID。送り直すときも同じ値にする（冪等）
+        entity_id:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: ^[A-Za-z0-9_-]+$
+          description: 対象の ID（uuid5(vision の名前空間, package_name)）
+        parent_id:
+          type: 'null'
+          description: vision の種類は親と一緒に保存しない（子は aspiration_id で指す）。null か省く
+        op:
+          type: string
+          enum:
+          - create
+          - update
+          - delete
+          - restore
+          description: アプリから送れる op：create・update・delete・restore
+        changed_at:
+          type: string
+          format: date-time
+          description: 端末で変えた時刻（UTC、ミリ秒まで）
+          example: '2026-11-08T03:15:22.123Z'
+        origin:
+          type: string
+          enum:
+          - app
+          - import
+          default: app
+          description: app は手入力、import は Health Connect の取り込み
+        fields:
+          $ref: '#/components/schemas/NudgeAppFields'
+          description: create・update の項目。delete・restore には入れない
+    NudgeSettingChange:
+      type: object
+      additionalProperties: false
+      required:
+      - change_id
+      - entity_type
+      - entity_id
+      - op
+      - changed_at
+      properties:
+        entity_type:
+          type: string
+          const: nudge_setting
+        change_id:
+          type: string
+          format: uuid
+          description: 変更の ID。送り直すときも同じ値にする（冪等）
+        entity_id:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: ^[A-Za-z0-9_-]+$
+          description: current だけ
+        parent_id:
+          type: 'null'
+          description: vision の種類は親と一緒に保存しない（子は aspiration_id で指す）。null か省く
+        op:
+          type: string
+          enum:
+          - create
+          - update
+          - restore
+          description: アプリから送れる op：create・update・restore
+        changed_at:
+          type: string
+          format: date-time
+          description: 端末で変えた時刻（UTC、ミリ秒まで）
+          example: '2026-11-08T03:15:22.123Z'
+        origin:
+          type: string
+          enum:
+          - app
+          - import
+          default: app
+          description: app は手入力、import は Health Connect の取り込み
+        fields:
+          $ref: '#/components/schemas/NudgeSettingFields'
+          description: create・update の項目。delete・restore には入れない
+    PhotoChange:
+      type: object
+      additionalProperties: false
+      required:
+      - change_id
+      - entity_type
+      - entity_id
+      - op
+      - changed_at
+      properties:
+        entity_type:
+          type: string
+          const: photo
+        change_id:
+          type: string
+          format: uuid
+          description: 変更の ID。送り直すときも同じ値にする（冪等）
+        entity_id:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: ^[A-Za-z0-9_-]+$
+          description: 対象の ID（UUID）
+        parent_id:
+          type: 'null'
+          description: vision の種類は親と一緒に保存しない（子は aspiration_id で指す）。null か省く
+        op:
+          type: string
+          enum:
+          - create
+          - update
+          - delete
+          - restore
+          description: アプリから送れる op：create・update・delete・restore
+        changed_at:
+          type: string
+          format: date-time
+          description: 端末で変えた時刻（UTC、ミリ秒まで）
+          example: '2026-11-08T03:15:22.123Z'
+        origin:
+          type: string
+          enum:
+          - app
+          - import
+          default: app
+          description: app は手入力、import は Health Connect の取り込み
+        fields:
+          $ref: '#/components/schemas/PhotoFields'
+          description: create・update の項目。delete・restore には入れない
+    PhotoProposalChange:
+      type: object
+      additionalProperties: false
+      required:
+      - change_id
+      - entity_type
+      - entity_id
+      - op
+      - changed_at
+      properties:
+        entity_type:
+          type: string
+          const: photo_proposal
+        change_id:
+          type: string
+          format: uuid
+          description: 変更の ID。送り直すときも同じ値にする（冪等）
+        entity_id:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: ^[A-Za-z0-9_-]+$
+          description: 対象の ID（UUID）
+        parent_id:
+          type: 'null'
+          description: vision の種類は親と一緒に保存しない（子は aspiration_id で指す）。null か省く
+        op:
+          type: string
+          enum:
+          - update
+          - delete
+          description: アプリから送れる op：update・delete
+        changed_at:
+          type: string
+          format: date-time
+          description: 端末で変えた時刻（UTC、ミリ秒まで）
+          example: '2026-11-08T03:15:22.123Z'
+        origin:
+          type: string
+          enum:
+          - app
+          - import
+          default: app
+          description: app は手入力、import は Health Connect の取り込み
+        fields:
+          $ref: '#/components/schemas/PhotoProposalFields'
+          description: create・update の項目。delete・restore には入れない
+    Change:
+      oneOf:
+      - $ref: '#/components/schemas/AspirationChange'
+      - $ref: '#/components/schemas/AspirationVersionChange'
+      - $ref: '#/components/schemas/PracticeChange'
+      - $ref: '#/components/schemas/SmallStepChange'
+      - $ref: '#/components/schemas/RealizedMomentChange'
+      - $ref: '#/components/schemas/NudgeAppChange'
+      - $ref: '#/components/schemas/NudgeSettingChange'
+      - $ref: '#/components/schemas/PhotoChange'
+      - $ref: '#/components/schemas/PhotoProposalChange'
+      discriminator:
+        propertyName: entity_type
+        mapping:
+          aspiration: '#/components/schemas/AspirationChange'
+          aspiration_version: '#/components/schemas/AspirationVersionChange'
+          practice: '#/components/schemas/PracticeChange'
+          small_step: '#/components/schemas/SmallStepChange'
+          realized_moment: '#/components/schemas/RealizedMomentChange'
+          nudge_app: '#/components/schemas/NudgeAppChange'
+          nudge_setting: '#/components/schemas/NudgeSettingChange'
+          photo: '#/components/schemas/PhotoChange'
+          photo_proposal: '#/components/schemas/PhotoProposalChange'
+    PushRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - device_id
+      - changes
+      properties:
+        device_id:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: 端末の ID（アプリを入れたときに作る UUID）
+        changes:
+          type: array
+          minItems: 1
+          maxItems: 25
+          items:
+            $ref: '#/components/schemas/Change'
+          description: 変えた順に並べる。25件より多いときは分けて送る
+    PushResult:
+      type: object
+      required:
+      - change_id
+      - status
+      properties:
+        change_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+          - accepted
+          - duplicate
+          - rejected
+          description: accepted：受け付けた。duplicate：前に受け付けた（状態は変わらない）。rejected：断った（送り直しても同じなので、端末で扱いを決める）
+        seq:
+          type:
+          - integer
+          - 'null'
+          description: 受け付けた変更の通し番号（rejected では null）
+        error:
+          oneOf:
+          - $ref: '#/components/schemas/ChangeError'
+          - type: 'null'
+    ChangeError:
+      type: object
+      required:
+      - code
+      - message
+      properties:
+        code:
+          type: string
+          enum:
+          - invalid_fields
+          - missing_fields
+          - missing_parent_id
+          - parent_id_not_allowed
+          - fields_not_allowed
+          - insufficient_scope
+          - op_not_allowed
+          description: invalid_fields：知らない項目・型（"10" と 10、1 と true は別）・範囲の違い、null にできない項目に null、entity_id・op・changed_at・origin
+            の誤り。missing_fields：create に要る項目がない。missing_parent_id：meal_item に parent_id がない。parent_id_not_allowed：meal_item
+            以外に parent_id がある。fields_not_allowed：delete・restore に fields がある。insufficient_scope：その種類を書く scope がない。op_not_allowed：アプリから受け付けない
+            op か項目（report の delete と next_steps_done の update 以外）
+        message:
+          type: string
+        errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/FieldError'
+    PushResponse:
+      type: object
+      required:
+      - results
+      - cursor
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PushResult'
+          description: 送った順
+        cursor:
+          type: integer
+          description: サーバーの今の通し番号（受け取りの目安）
+    EntityState:
+      type: object
+      required:
+      - entity_type
+      - entity_id
+      - parent_id
+      - fields
+      - deleted
+      - created_at
+      - updated_at
+      - deleted_at
+      - seq
+      properties:
+        entity_type:
+          $ref: '#/components/schemas/EntityType'
+        entity_id:
+          type: string
+        parent_id:
+          type:
+          - string
+          - 'null'
+        fields:
+          type: object
+          description: 今の値（種類ごとの *Fields の形。まだ届いていない項目はない）
+        deleted:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+          description: 当てはめた変更の時刻のうち、いちばん新しいもの
+        deleted_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        seq:
+          type: integer
+          description: この状態に最後に当てはめた変更の通し番号。端末は大きい方を残す
+    ChangeRecord:
+      type: object
+      required:
+      - seq
+      - change_id
+      - entity_type
+      - entity_id
+      - parent_id
+      - op
+      - fields
+      - changed_at
+      - received_at
+      - origin
+      - device_id
+      properties:
+        seq:
+          type: integer
+        change_id:
+          type: string
+        entity_type:
+          $ref: '#/components/schemas/EntityType'
+        entity_id:
+          type: string
+        parent_id:
+          type:
+          - string
+          - 'null'
+        op:
+          type: string
+          enum:
+          - create
+          - update
+          - delete
+          - restore
+        fields:
+          type:
+          - object
+          - 'null'
+        changed_at:
+          type: string
+          format: date-time
+        received_at:
+          type: string
+          format: date-time
+        origin:
+          type: string
+          enum:
+          - app
+          - import
+          - mcp
+          - migration
+        device_id:
+          type:
+          - string
+          - 'null'
+    ChangesPage:
+      type: object
+      required:
+      - entries
+      - next_cursor
+      - has_more
+      properties:
+        entries:
+          type: array
+          items:
+            type: object
+            required:
+            - change
+            - state
+            properties:
+              change:
+                $ref: '#/components/schemas/ChangeRecord'
+              state:
+                $ref: '#/components/schemas/EntityState'
+        next_cursor:
+          type: integer
+          description: 次の after に使う（読めない種類の変更を飛ばした分も進む）
+        has_more:
+          type: boolean
+    SnapshotPage:
+      type: object
+      required:
+      - states
+      - cursor
+      - next_page_token
+      properties:
+        states:
+          type: array
+          items:
+            $ref: '#/components/schemas/EntityState'
+        cursor:
+          type: integer
+          description: 最初のページを読んだときの通し番号。全部読んだら、ここから /v1/sync/changes を読む
+        next_page_token:
+          type:
+          - string
+          - 'null'
+          description: null なら終わり
+    FieldError:
+      type: object
+      required:
+      - field
+      - message
+      properties:
+        field:
+          type: string
+          description: 例：changes[2].fields.amount
+        message:
+          type: string
+    Problem:
+      type: object
+      required:
+      - type
+      - title
+      - status
+      description: Lambda が返すエラー（RFC 9457）
+      properties:
+        type:
+          type: string
+          description: 例：https://torelog.invalid/problems/invalid-request
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/FieldError'
+    GatewayError:
+      type: object
+      required:
+      - message
+      description: API Gateway が Lambda の前で返すエラー（形は変えられない）。401：Unauthorized、403：Forbidden、429：Too Many Requests
+      properties:
+        message:
+          type: string

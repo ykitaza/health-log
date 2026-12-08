@@ -1,0 +1,35 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'expo.modules.visionnudge'
+version = '0.1.0'
+
+android {
+  namespace "expo.modules.visionnudge"
+  defaultConfig {
+    versionCode 1
+    versionName "0.1.0"
+  }
+  testOptions {
+    unitTests.all {
+      // 判定の単体テストが読む表（testdata/vision/nudge_policy.json・today_pick.json）。
+      // apps/<アプリ>/modules/vision-nudge/android から見たリポジトリの testdata/vision
+      systemProperty 'visionTestdata', file("${projectDir}/../../../../../testdata/vision").absolutePath
+    }
+  }
+}
+
+dependencies {
+  // 今日のひとつの透過の Activity（ReactActivity）と、そのテーマ（AppCompat）
+  implementation 'com.facebook.react:react-android'
+  implementation 'androidx.appcompat:appcompat:1.7.1'
+  // 届いた写真を読む（ImageFetcher）。react-android が api で持つ OkHttp（4.9.2）を使う。新しい依存は足さない
+
+  testImplementation 'junit:junit:4.13.2'
+  // Android の org.json は単体テストでは中身のない stub なので、本物を使う
+  testImplementation 'org.json:json:20250517'
+  // 届いた写真を読む部品（ImageFetcher）のテスト。OkHttp は react-android と同じ版（4.9.2）
+  testImplementation 'com.squareup.okhttp3:mockwebserver:4.9.2'
+}

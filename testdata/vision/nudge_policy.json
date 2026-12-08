@@ -1,0 +1,1150 @@
+{
+  "_comment": "今日のひとつを出すかの判定（apps/vision/modules/vision-nudge の NudgePolicy）。docs/vision-design.md の「出す条件の判定」。events を順に渡し、expect と比べる。timer_at があればその時刻にタイマーを置く（null は置かない）。cancel_timer があれば置いたタイマーを消すか。activity が false の foreground は、窓が Activity でない切り替わり（省くと Activity）。時刻は日本時間",
+  "self_package": "com.ykitaza.vision",
+  "ignored_packages": [
+    "com.android.systemui"
+  ],
+  "cases": [
+    {
+      "name": "1日の最初の1回：その日に初めて開いたときだけ出す",
+      "config": {
+        "apps": {
+          "com.google.android.youtube": "first_of_day"
+        },
+        "quiet_start": null,
+        "quiet_end": null,
+        "watch_minutes": 20
+      },
+      "has_candidates": true,
+      "events": [
+        {
+          "type": "foreground",
+          "package": "com.google.android.youtube",
+          "at": "2026-12-01T08:00:00+09:00",
+          "expect": {
+            "show": true,
+            "reason": "SHOW_FIRST_OF_DAY",
+            "timer_at": null
+          }
+        },
+        {
+          "type": "foreground",
+          "package": "com.google.android.youtube",
+          "at": "2026-12-01T08:00:05+09:00",
+          "expect": {
+            "show": false,
+            "reason": "CONTINUING"
+          }
+        },
+        {
+          "type": "foreground",
+          "package": "com.google.android.apps.nexuslauncher",
+          "at": "2026-12-01T08:10:00+09:00",
+          "expect": {
+            "show": false,
+            "reason": "LEFT"
+          }
+        },
+        {
+          "type": "foreground",
+          "package": "com.google.android.youtube",
+          "at": "2026-12-01T12:00:00+09:00",
+          "expect": {
+            "show": false,
+            "reason": "ALREADY_SHOWN_TODAY"
+          }
+        }
+      ]
+    },
+    {
+      "name": "1日の最初の1回：アプリごとに1回",
+      "config": {
+        "apps": {
+          "com.google.android.youtube": "first_of_day",
+          "com.twitter.android": "first_of_day"
+        },
+        "quiet_start": null,
+        "quiet_end": null,
+        "watch_minutes": 20
+      },
+      "has_candidates": true,
+      "events": [
+        {
+          "type": "foreground",
+          "package": "com.google.android.youtube",
+          "at": "2026-12-01T08:00:00+09:00",
+          "expect": {
+            "show": true,
+            "reason": "SHOW_FIRST_OF_DAY"
+          }
+        },
+        {
+          "type": "foreground",
+          "package": "com.twitter.android",
+          "at": "2026-12-01T08:01:00+09:00",
+          "expect": {
+            "show": true,
+            "reason": "SHOW_FIRST_OF_DAY"
+          }
+        },
+        {
+          "type": "foreground",
+          "package": "com.google.android.youtube",
+          "at": "2026-12-01T08:02:00+09:00",
+          "expect": {
+            "show": false,
+            "reason": "ALREADY_SHOWN_TODAY"
+          }
+        }
+      ]
+    },
+    {
+      "name": "日は午前4時で区切る",
+      "config": {
+        "apps": {
+          "com.google.android.youtube": "first_of_day"
+        },
+        "quiet_start": null,
+        "quiet_end": null,
+        "watch_minutes": 20
+      },
+      "has_candidates": true,
+      "last_shown_day": {
+        "com.google.android.youtube": "2026-11-30"
+      },
+      "events": [
+        {
+          "type": "foreground",
+          "package": "com.google.android.youtube",
+          "at": "2026-12-01T03:30:00+09:00",
+          "expect": {
+            "show": false,
+            "reason": "ALREADY_SHOWN_TODAY"
+          }
+        },
+        {
+          "type": "foreground",
+          "package": "com.google.android.apps.nexuslauncher",
+          "at": "2026-12-01T03:31:00+09:00",
+          "expect": {
+            "show": false,
+            "reason": "LEFT"
+          }
+        },
+        {
+          "type": "foreground",
+          "package": "com.google.android.youtube",
+          "at": "2026-12-01T23:00:00+09:00",
+          "expect": {
+            "show": true,
+            "reason": "SHOW_FIRST_OF_DAY"
+          }
+        },
+        {
+          "type": "foreground",
+          "package": "com.google.android.apps.nexuslauncher",
+          "at": "2026-12-01T23:10:00+09:00",
+          "expect": {
+            "show": false,
+            "reason": "LEFT"
+          }
+        },
+        {
+          "type": "foreground",
+          "package": "com.google.android.youtube",
+          "at": "2026-12-02T03:59:00+09:00",
+          "expect": {
+            "show": false,
+            "reason": "ALREADY_SHOWN_TODAY"
+          }
+        },
+        {
+          "type": "foreground",
+          "package": "com.google.android.apps.nexuslauncher",
+          "at": "2026-12-02T03:59:30+09:00",
+          "expect": {
+            "show": false,
+            "reason": "LEFT"
+          }
+        },
+        {
+          "type": "foreground",
+          "package": "com.google.android.youtube",
+          "at": "2026-12-02T04:00:00+09:00",
+          "expect": {
+            "show": true,
+            "reason": "SHOW_FIRST_OF_DAY"
+          }
+        }
+      ]
+    },
+    {
+      "name": "今日のひとつを閉じて同じアプリに戻っても、入り直しとみなさない",
+      "config": {
+        "apps": {
+          "com.google.android.youtube": "first_of_day"
+        },
+        "quiet_start": null,
+        "quiet_end": null,
+        "watch_minutes": 20
+      },
+      "has_candidates": true,
+      "events": [
+        {
+          "type": "foreground",
+          "package": "com.google.android.youtube",
+          "at": "2026-12-01T08:00:00+09:00",
+          "expect": {
+            "show": true,
+            "reason": "SHOW_FIRST_OF_DAY"
+          }
+        },
+        {
+          "type": "foreground",
+          "package": "com.ykitaza.vision",
+          "at": "2026-12-01T08:00:01+09:00",
+          "expect": {
+            "show": false,
+            "reason": "IGNORED",
+            "cancel_timer": false
+          }
+        },
+        {
+          "type": "foreground",
+          "package": "com.google.android.youtube",
+          "at": "2026-12-01T08:00:30+09:00",
+          "expect": {
+            "show": false,
+            "reason": "CONTINUING"
+          }
+        }
+      ]
+    },
+    {
+      "name": "出さない時間（日をまたぐ 23:00–07:00）。出さなかった日は、出さない時間が明けてから出す",
+      "config": {
+        "apps": {
+          "com.google.android.youtube": "first_of_day",
+          "com.twitter.android": "first_of_day"
+        },
+        "quiet_start": "23:00",
+        "quiet_end": "07:00",
+        "watch_minutes": 20
+      },
+      "has_candidates": true,
+      "events": [
+        {
+          "type": "foreground",
+          "package": "com.google.android.youtube",
+          "at": "2026-12-01T06:59:00+09:00",
+          "expect": {
+            "show": false,
+            "reason": "QUIET"
+          }
+        },
+        {
+          "type": "foreground",
+          "package": "com.google.android.apps.nexuslauncher",
+          "at": "2026-12-01T06:59:30+09:00",
+          "expect": {
+            "show": false,
+            "reason": "LEFT"
+          }
+        },
+        {
+          "type": "foreground",
+          "package": "com.google.android.youtube",
+          "at": "2026-12-01T07:00:00+09:00",
+          "expect": {
+            "show": true,
+            "reason": "SHOW_FIRST_OF_DAY"
+          }
+        },
+        {
+          "type": "foreground",
+          "package": "com.google.android.apps.nexuslauncher",
+          "at": "2026-12-01T22:58:00+09:00",
+          "expect": {
+            "show": false,
+            "reason": "LEFT"
+          }
+        },
+        {
+          "type": "foreground",
+          "package": "com.twitter.android",
+          "at": "2026-12-01T22:59:00+09:00",
+          "expect": {
+            "show": true,
+            "reason": "SHOW_FIRST_OF_DAY"
+          }
+        },
+        {
+          "type": "foreground",
+          "package": "com.google.android.apps.nexuslauncher",
+          "at": "2026-12-01T22:59:30+09:00",
+          "expect": {
+            "show": false,
+            "reason": "LEFT"
+          }
+        },
+        {
+          "type": "foreground",
+          "package": "com.google.android.youtube",
+          "at": "2026-12-02T04:00:00+09:00",
+          "expect": {
+            "show": false,
+            "reason": "QUIET"
+          }
+        }
+      ]
+    },
+    {
+      "name": "出さない時間（日をまたがない 12:00–13:00）。始まりは含み、終わりは含まない",
+      "config": {
+        "apps": {
+          "com.google.android.youtube": "first_of_day",
+          "com.twitter.android": "first_of_day"
+        },
+        "quiet_start": "12:00",
+        "quiet_end": "13:00",
+        "watch_minutes": 20
+      },
+      "has_candidates": true,
+      "events": [
+        {
+          "type": "foreground",
+          "package": "com.google.android.youtube",
+          "at": "2026-12-01T12:00:00+09:00",
+          "expect": {
+            "show": false,
+            "reason": "QUIET"
+          }
+        },
+        {
+          "type": "foreground",
+          "package": "com.google.android.apps.nexuslauncher",
+          "at": "2026-12-01T12:30:00+09:00",
+          "expect": {
+            "show": false,
+            "reason": "LEFT"
+          }
+        },
+        {
+          "type": "foreground",
+          "package": "com.google.android.youtube",
+          "at": "2026-12-01T12:59:00+09:00",
+          "expect": {
+            "show": false,
+            "reason": "QUIET"
+          }
+        },
+        {
+          "type": "foreground",
+          "package": "com.twitter.android",
+          "at": "2026-12-01T13:00:00+09:00",
+          "expect": {
+            "show": true,
+            "reason": "SHOW_FIRST_OF_DAY"
+          }
+        }
+      ]
+    },
+    {
+      "name": "出さない時間の始まりと終わりが同じなら、出さない時間なし",
+      "config": {
+        "apps": {
+          "com.google.android.youtube": "first_of_day"
+        },
+        "quiet_start": "07:00",
+        "quiet_end": "07:00",
+        "watch_minutes": 20
+      },
+      "has_candidates": true,
+      "events": [
+        {
+          "type": "foreground",
+          "package": "com.google.android.youtube",
+          "at": "2026-12-01T07:00:00+09:00",
+          "expect": {
+            "show": true,
+            "reason": "SHOW_FIRST_OF_DAY"
+          }
+        }
+      ]
+    },
+    {
+      "name": "候補が0件なら出さない",
+      "config": {
+        "apps": {
+          "com.google.android.youtube": "first_of_day"
+        },
+        "quiet_start": null,
+        "quiet_end": null,
+        "watch_minutes": 20
+      },
+      "has_candidates": false,
+      "events": [
+        {
+          "type": "foreground",
+          "package": "com.google.android.youtube",
+          "at": "2026-12-01T08:00:00+09:00",
+          "expect": {
+            "show": false,
+            "reason": "NO_CANDIDATES"
+          }
+        }
+      ]
+    },
+    {
+      "name": "登録していないアプリ・出さない・このアプリ自身",
+      "config": {
+        "apps": {
+          "com.google.android.youtube": "off"
+        },
+        "quiet_start": null,
+        "quiet_end": null,
+        "watch_minutes": 20
+      },
+      "has_candidates": true,
+      "events": [
+        {
+          "type": "foreground",
+          "package": "com.google.android.youtube",
+          "at": "2026-12-01T08:00:00+09:00",
+          "expect": {
+            "show": false,
+            "reason": "OFF"
+          }
+        },
+        {
+          "type": "foreground",
+          "package": "com.twitter.android",
+          "at": "2026-12-01T08:01:00+09:00",
+          "expect": {
+            "show": false,
+            "reason": "LEFT"
+          }
+        },
+        {
+          "type": "foreground",
+          "package": "com.ykitaza.vision",
+          "at": "2026-12-01T08:02:00+09:00",
+          "expect": {
+            "show": false,
+            "reason": "IGNORED"
+          }
+        }
+      ]
+    },
+    {
+      "name": "20分見たら1回：続けて見ている間に1回。今日のひとつを閉じて戻っても数え直さない",
+      "config": {
+        "apps": {
+          "com.google.android.youtube": "after_20min"
+        },
+        "quiet_start": null,
+        "quiet_end": null,
+        "watch_minutes": 20
+      },
+      "has_candidates": true,
+      "events": [
+        {
+          "type": "foreground",
+          "package": "com.google.android.youtube",
+          "at": "2026-12-01T20:00:00+09:00",
+          "expect": {
+            "show": false,
+            "reason": "WATCHING",
+            "timer_at": "2026-12-01T20:20:00+09:00",
+            "cancel_timer": false
+          }
+        },
+        {
+          "type": "foreground",
+          "package": "com.google.android.youtube",
+          "at": "2026-12-01T20:05:00+09:00",
+          "expect": {
+            "show": false,
+            "reason": "CONTINUING",
+            "timer_at": null,
+            "cancel_timer": false
+          }
+        },
+        {
+          "type": "foreground",
+          "package": "com.ykitaza.vision",
+          "at": "2026-12-01T20:10:00+09:00",
+          "expect": {
+            "show": false,
+            "reason": "IGNORED"
+          }
+        },
+        {
+          "type": "foreground",
+          "package": "com.google.android.youtube",
+          "at": "2026-12-01T20:10:30+09:00",
+          "expect": {
+            "show": false,
+            "reason": "CONTINUING"
+          }
+        },
+        {
+          "type": "timer",
+          "package": "com.google.android.youtube",
+          "at": "2026-12-01T20:20:00+09:00",
+          "expect": {
+            "show": true,
+            "reason": "SHOW_AFTER_WATCH"
+          }
+        },
+        {
+          "type": "foreground",
+          "package": "com.ykitaza.vision",
+          "at": "2026-12-01T20:20:01+09:00",
+          "expect": {
+            "show": false,
+            "reason": "IGNORED"
+          }
+        },
+        {
+          "type": "foreground",
+          "package": "com.google.android.youtube",
+          "at": "2026-12-01T20:21:00+09:00",
+          "expect": {
+            "show": false,
+            "reason": "CONTINUING",
+            "timer_at": null
+          }
+        },
+        {
+          "type": "timer",
+          "package": "com.google.android.youtube",
+          "at": "2026-12-01T20:41:00+09:00",
+          "expect": {
+            "show": false,
+            "reason": "ALREADY_FIRED"
+          }
+        },
+        {
+          "type": "foreground",
+          "package": "com.google.android.apps.nexuslauncher",
+          "at": "2026-12-01T20:50:00+09:00",
+          "expect": {
+            "show": false,
+            "reason": "LEFT",
+            "cancel_timer": true
+          }
+        },
+        {
+          "type": "foreground",
+          "package": "com.google.android.youtube",
+          "at": "2026-12-01T20:51:00+09:00",
+          "expect": {
+            "show": false,
+            "reason": "WATCHING",
+            "timer_at": "2026-12-01T21:11:00+09:00"
+          }
+        },
+        {
+          "type": "timer",
+          "package": "com.google.android.youtube",
+          "at": "2026-12-01T21:11:00+09:00",
+          "expect": {
+            "show": true,
+            "reason": "SHOW_AFTER_WATCH"
+          }
+        }
+      ]
+    },
+    {
+      "name": "20分見たら1回：20分より前に離れたら出さない",
+      "config": {
+        "apps": {
+          "com.google.android.youtube": "after_20min"
+        },
+        "quiet_start": null,
+        "quiet_end": null,
+        "watch_minutes": 20
+      },
+      "has_candidates": true,
+      "events": [
+        {
+          "type": "foreground",
+          "package": "com.google.android.youtube",
+          "at": "2026-12-01T20:00:00+09:00",
+          "expect": {
+            "show": false,
+            "reason": "WATCHING",
+            "timer_at": "2026-12-01T20:20:00+09:00"
+          }
+        },
+        {
+          "type": "foreground",
+          "package": "com.google.android.apps.nexuslauncher",
+          "at": "2026-12-01T20:10:00+09:00",
+          "expect": {
+            "show": false,
+            "reason": "LEFT",
+            "cancel_timer": true
+          }
+        },
+        {
+          "type": "timer",
+          "package": "com.google.android.youtube",
+          "at": "2026-12-01T20:20:00+09:00",
+          "expect": {
+            "show": false,
+            "reason": "STALE_TIMER"
+          }
+        }
+      ]
+    },
+    {
+      "name": "20分見たら1回：画面が消えたら数え直す",
+      "config": {
+        "apps": {
+          "com.google.android.youtube": "after_20min"
+        },
+        "quiet_start": null,
+        "quiet_end": null,
+        "watch_minutes": 20
+      },
+      "has_candidates": true,
+      "events": [
+        {
+          "type": "foreground",
+          "package": "com.google.android.youtube",
+          "at": "2026-12-01T20:00:00+09:00",
+          "expect": {
+            "show": false,
+            "reason": "WATCHING",
+            "timer_at": "2026-12-01T20:20:00+09:00"
+          }
+        },
+        {
+          "type": "screen_off",
+          "at": "2026-12-01T20:05:00+09:00",
+          "expect": {
+            "show": false,
+            "reason": "SCREEN_OFF",
+            "cancel_timer": true
+          }
+        },
+        {
+          "type": "timer",
+          "package": "com.google.android.youtube",
+          "at": "2026-12-01T20:20:00+09:00",
+          "expect": {
+            "show": false,
+            "reason": "STALE_TIMER"
+          }
+        },
+        {
+          "type": "foreground",
+          "package": "com.google.android.youtube",
+          "at": "2026-12-01T20:30:00+09:00",
+          "expect": {
+            "show": false,
+            "reason": "WATCHING",
+            "timer_at": "2026-12-01T20:50:00+09:00"
+          }
+        }
+      ]
+    },
+    {
+      "name": "20分見たら1回：別の登録アプリに移ったら、そのアプリで数え直す",
+      "config": {
+        "apps": {
+          "com.google.android.youtube": "after_20min",
+          "com.twitter.android": "after_20min"
+        },
+        "quiet_start": null,
+        "quiet_end": null,
+        "watch_minutes": 20
+      },
+      "has_candidates": true,
+      "events": [
+        {
+          "type": "foreground",
+          "package": "com.google.android.youtube",
+          "at": "2026-12-01T20:00:00+09:00",
+          "expect": {
+            "show": false,
+            "reason": "WATCHING",
+            "timer_at": "2026-12-01T20:20:00+09:00"
+          }
+        },
+        {
+          "type": "foreground",
+          "package": "com.twitter.android",
+          "at": "2026-12-01T20:10:00+09:00",
+          "expect": {
+            "show": false,
+            "reason": "WATCHING",
+            "timer_at": "2026-12-01T20:30:00+09:00",
+            "cancel_timer": true
+          }
+        },
+        {
+          "type": "timer",
+          "package": "com.google.android.youtube",
+          "at": "2026-12-01T20:20:00+09:00",
+          "expect": {
+            "show": false,
+            "reason": "STALE_TIMER"
+          }
+        },
+        {
+          "type": "timer",
+          "package": "com.twitter.android",
+          "at": "2026-12-01T20:30:00+09:00",
+          "expect": {
+            "show": true,
+            "reason": "SHOW_AFTER_WATCH"
+          }
+        }
+      ]
+    },
+    {
+      "name": "20分見たら1回：20分になったのが出さない時間なら、その間は出さない",
+      "config": {
+        "apps": {
+          "com.google.android.youtube": "after_20min"
+        },
+        "quiet_start": "23:00",
+        "quiet_end": "07:00",
+        "watch_minutes": 20
+      },
+      "has_candidates": true,
+      "events": [
+        {
+          "type": "foreground",
+          "package": "com.google.android.youtube",
+          "at": "2026-12-01T22:50:00+09:00",
+          "expect": {
+            "show": false,
+            "reason": "WATCHING",
+            "timer_at": "2026-12-01T23:10:00+09:00"
+          }
+        },
+        {
+          "type": "timer",
+          "package": "com.google.android.youtube",
+          "at": "2026-12-01T23:10:00+09:00",
+          "expect": {
+            "show": false,
+            "reason": "QUIET"
+          }
+        },
+        {
+          "type": "foreground",
+          "package": "com.google.android.youtube",
+          "at": "2026-12-01T23:15:00+09:00",
+          "expect": {
+            "show": false,
+            "reason": "CONTINUING",
+            "timer_at": null
+          }
+        }
+      ]
+    },
+    {
+      "name": "20分見たら1回：通知のシェードは離れたとみなさない",
+      "config": {
+        "apps": {
+          "com.google.android.youtube": "after_20min"
+        },
+        "quiet_start": null,
+        "quiet_end": null,
+        "watch_minutes": 20
+      },
+      "has_candidates": true,
+      "events": [
+        {
+          "type": "foreground",
+          "package": "com.google.android.youtube",
+          "at": "2026-12-01T20:00:00+09:00",
+          "expect": {
+            "show": false,
+            "reason": "WATCHING",
+            "timer_at": "2026-12-01T20:20:00+09:00"
+          }
+        },
+        {
+          "type": "foreground",
+          "package": "com.android.systemui",
+          "at": "2026-12-01T20:05:00+09:00",
+          "expect": {
+            "show": false,
+            "reason": "IGNORED",
+            "cancel_timer": false
+          }
+        },
+        {
+          "type": "timer",
+          "package": "com.google.android.youtube",
+          "at": "2026-12-01T20:20:00+09:00",
+          "expect": {
+            "show": true,
+            "reason": "SHOW_AFTER_WATCH"
+          }
+        }
+      ]
+    },
+    {
+      "name": "開発用：見る分を1分にする",
+      "config": {
+        "apps": {
+          "com.google.android.youtube": "after_20min"
+        },
+        "quiet_start": null,
+        "quiet_end": null,
+        "watch_minutes": 1
+      },
+      "has_candidates": true,
+      "events": [
+        {
+          "type": "foreground",
+          "package": "com.google.android.youtube",
+          "at": "2026-12-01T20:00:00+09:00",
+          "expect": {
+            "show": false,
+            "reason": "WATCHING",
+            "timer_at": "2026-12-01T20:01:00+09:00"
+          }
+        },
+        {
+          "type": "timer",
+          "package": "com.google.android.youtube",
+          "at": "2026-12-01T20:01:00+09:00",
+          "expect": {
+            "show": true,
+            "reason": "SHOW_AFTER_WATCH"
+          }
+        }
+      ]
+    },
+    {
+      "name": "20分見たら1回：候補が0件なら出さない",
+      "config": {
+        "apps": {
+          "com.google.android.youtube": "after_20min"
+        },
+        "quiet_start": null,
+        "quiet_end": null,
+        "watch_minutes": 20
+      },
+      "has_candidates": false,
+      "events": [
+        {
+          "type": "foreground",
+          "package": "com.google.android.youtube",
+          "at": "2026-12-01T20:00:00+09:00",
+          "expect": {
+            "show": false,
+            "reason": "WATCHING",
+            "timer_at": "2026-12-01T20:20:00+09:00"
+          }
+        },
+        {
+          "type": "timer",
+          "package": "com.google.android.youtube",
+          "at": "2026-12-01T20:20:00+09:00",
+          "expect": {
+            "show": false,
+            "reason": "NO_CANDIDATES"
+          }
+        }
+      ]
+    },
+    {
+      "name": "開くたびに：ほかのアプリ・ホームから入るたびに出す。同じアプリの中と、今日のひとつを閉じて戻ったときは出さない",
+      "config": {
+        "apps": {
+          "com.google.android.youtube": "every_time"
+        },
+        "quiet_start": null,
+        "quiet_end": null,
+        "watch_minutes": 20
+      },
+      "has_candidates": true,
+      "last_shown_day": {
+        "com.google.android.youtube": "2026-12-01"
+      },
+      "events": [
+        {
+          "type": "foreground",
+          "package": "com.google.android.youtube",
+          "at": "2026-12-01T08:00:00+09:00",
+          "expect": {
+            "show": true,
+            "reason": "SHOW_EVERY_TIME",
+            "timer_at": null
+          }
+        },
+        {
+          "type": "foreground",
+          "package": "com.google.android.youtube",
+          "at": "2026-12-01T08:00:05+09:00",
+          "expect": {
+            "show": false,
+            "reason": "CONTINUING"
+          }
+        },
+        {
+          "type": "foreground",
+          "package": "com.ykitaza.vision",
+          "at": "2026-12-01T08:00:06+09:00",
+          "expect": {
+            "show": false,
+            "reason": "IGNORED"
+          }
+        },
+        {
+          "type": "foreground",
+          "package": "com.google.android.youtube",
+          "at": "2026-12-01T08:00:30+09:00",
+          "expect": {
+            "show": false,
+            "reason": "CONTINUING"
+          }
+        },
+        {
+          "type": "foreground",
+          "package": "com.google.android.apps.nexuslauncher",
+          "at": "2026-12-01T08:10:00+09:00",
+          "expect": {
+            "show": false,
+            "reason": "LEFT"
+          }
+        },
+        {
+          "type": "foreground",
+          "package": "com.google.android.youtube",
+          "at": "2026-12-01T08:10:05+09:00",
+          "expect": {
+            "show": true,
+            "reason": "SHOW_EVERY_TIME"
+          }
+        },
+        {
+          "type": "screen_off",
+          "at": "2026-12-01T08:20:00+09:00",
+          "expect": {
+            "show": false,
+            "reason": "SCREEN_OFF"
+          }
+        },
+        {
+          "type": "foreground",
+          "package": "com.google.android.youtube",
+          "at": "2026-12-01T08:30:00+09:00",
+          "expect": {
+            "show": true,
+            "reason": "SHOW_EVERY_TIME"
+          }
+        }
+      ]
+    },
+    {
+      "name": "開くたびに：出さない時間は出さない",
+      "config": {
+        "apps": {
+          "com.google.android.youtube": "every_time"
+        },
+        "quiet_start": "23:00",
+        "quiet_end": "07:00",
+        "watch_minutes": 20
+      },
+      "has_candidates": true,
+      "events": [
+        {
+          "type": "foreground",
+          "package": "com.google.android.youtube",
+          "at": "2026-12-01T23:30:00+09:00",
+          "expect": {
+            "show": false,
+            "reason": "QUIET"
+          }
+        },
+        {
+          "type": "foreground",
+          "package": "com.google.android.apps.nexuslauncher",
+          "at": "2026-12-01T23:31:00+09:00",
+          "expect": {
+            "show": false,
+            "reason": "LEFT"
+          }
+        },
+        {
+          "type": "foreground",
+          "package": "com.google.android.youtube",
+          "at": "2026-12-02T07:00:00+09:00",
+          "expect": {
+            "show": true,
+            "reason": "SHOW_EVERY_TIME"
+          }
+        }
+      ]
+    },
+    {
+      "name": "開くたびに：場面がないときは出さない",
+      "config": {
+        "apps": {
+          "com.google.android.youtube": "every_time"
+        },
+        "quiet_start": null,
+        "quiet_end": null,
+        "watch_minutes": 20
+      },
+      "has_candidates": false,
+      "events": [
+        {
+          "type": "foreground",
+          "package": "com.google.android.youtube",
+          "at": "2026-12-01T08:00:00+09:00",
+          "expect": {
+            "show": false,
+            "reason": "NO_CANDIDATES"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Activity でない窓の切り替わり（ホームに戻ったあとの YouTube の FrameLayout など）は入ったとみなさない",
+      "config": {
+        "apps": {
+          "com.google.android.youtube": "every_time"
+        },
+        "quiet_start": null,
+        "quiet_end": null,
+        "watch_minutes": 20
+      },
+      "has_candidates": true,
+      "events": [
+        {
+          "type": "foreground",
+          "package": "com.google.android.youtube",
+          "activity": false,
+          "at": "2026-12-01T08:00:00+09:00",
+          "expect": {
+            "show": false,
+            "reason": "NOT_ACTIVITY"
+          }
+        },
+        {
+          "type": "foreground",
+          "package": "com.google.android.youtube",
+          "at": "2026-12-01T08:00:00.100+09:00",
+          "expect": {
+            "show": true,
+            "reason": "SHOW_EVERY_TIME"
+          }
+        },
+        {
+          "type": "foreground",
+          "package": "com.google.android.apps.nexuslauncher",
+          "at": "2026-12-01T08:10:00+09:00",
+          "expect": {
+            "show": false,
+            "reason": "LEFT"
+          }
+        },
+        {
+          "type": "foreground",
+          "package": "com.google.android.youtube",
+          "activity": false,
+          "at": "2026-12-01T08:10:01+09:00",
+          "expect": {
+            "show": false,
+            "reason": "NOT_ACTIVITY"
+          }
+        },
+        {
+          "type": "foreground",
+          "package": "com.google.android.youtube",
+          "at": "2026-12-01T08:10:05+09:00",
+          "expect": {
+            "show": true,
+            "reason": "SHOW_EVERY_TIME"
+          }
+        },
+        {
+          "type": "foreground",
+          "package": "com.google.android.youtube",
+          "activity": false,
+          "at": "2026-12-01T08:10:06+09:00",
+          "expect": {
+            "show": false,
+            "reason": "NOT_ACTIVITY"
+          }
+        },
+        {
+          "type": "foreground",
+          "package": "com.google.android.apps.nexuslauncher",
+          "activity": false,
+          "at": "2026-12-01T08:20:00+09:00",
+          "expect": {
+            "show": false,
+            "reason": "LEFT"
+          }
+        }
+      ]
+    },
+    {
+      "name": "20分見たら1回：ホームに戻ったあとの Activity でない窓の切り替わりでは、タイマーを置かない",
+      "config": {
+        "apps": {
+          "com.google.android.youtube": "after_20min"
+        },
+        "quiet_start": null,
+        "quiet_end": null,
+        "watch_minutes": 20
+      },
+      "has_candidates": true,
+      "events": [
+        {
+          "type": "foreground",
+          "package": "com.google.android.youtube",
+          "at": "2026-12-01T08:00:00+09:00",
+          "expect": {
+            "show": false,
+            "reason": "WATCHING",
+            "timer_at": "2026-12-01T08:20:00+09:00"
+          }
+        },
+        {
+          "type": "foreground",
+          "package": "com.google.android.apps.nexuslauncher",
+          "at": "2026-12-01T08:05:00+09:00",
+          "expect": {
+            "show": false,
+            "reason": "LEFT",
+            "cancel_timer": true
+          }
+        },
+        {
+          "type": "foreground",
+          "package": "com.google.android.youtube",
+          "activity": false,
+          "at": "2026-12-01T08:05:01+09:00",
+          "expect": {
+            "show": false,
+            "reason": "NOT_ACTIVITY",
+            "timer_at": null,
+            "cancel_timer": false
+          }
+        },
+        {
+          "type": "timer",
+          "package": "com.google.android.youtube",
+          "at": "2026-12-01T08:20:00+09:00",
+          "expect": {
+            "show": false,
+            "reason": "STALE_TIMER"
+          }
+        }
+      ]
+    }
+  ]
+}
