@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { AppState, Pressable, TextInput, View } from 'react-native';
+import { AppState, Pressable, Switch, TextInput, View } from 'react-native';
 import { BottomSheet } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
 import { ChatAppSheet, CONNECTOR_NOTE } from '@/components/claude/ChatAppSheet';
@@ -22,6 +22,7 @@ import type { SyncErrorCode } from '@/lib/sync/engine';
 import { appsSummary, parseHm, quietSummary } from '@/lib/nudge';
 import { NudgeDiagnostics, NudgeStatus, VisionNudge } from '@/lib/nudgeBridge';
 import { diagnosticsSummary, tryMessage } from '@/lib/nudgeDiagnostics';
+import { formatCount, lifeWeeksLeft } from '@/lib/timeClose';
 import { colors, radius, space, type } from '@/theme';
 
 const syncErrorMessage = (code: SyncErrorCode) => ({
@@ -48,6 +49,11 @@ const formatSyncedAt = (iso: string) => {
 export default function SettingsScreen() {
   const repos = useRepos();
   const { data: nudge } = useData(async (r) => ({ apps: await r.nudge.listApps(), quiet: await r.nudge.getQuiet() }));
+  const { data: timeSettings } = useData(async (r) => {
+    const t = await r.local.timeSettings();
+    return { ...t, lifeWeeks: t.life.on ? lifeWeeksLeft(t.life.birth, t.life.age, Date.now()) : null };
+  });
+  const lifeWeeks = timeSettings?.lifeWeeks ?? null;
   const [sheet, setSheet] = useState<'quiet' | 'permission' | 'diagnostics' | null>(null);
   const [details, setDetails] = useState(false);
   const auth = useAuth();
@@ -117,6 +123,21 @@ export default function SettingsScreen() {
             testID="nudge-restart" />
         </View>
       )}
+      {/* 時間と閉じる（Figma v8 の E。#36）。通知の2つ（朝の通知・月曜のまとめ）は通知を作るときに足す */}
+      <SectionTitle title="時間と閉じる" />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.l, minHeight: 64, borderBottomWidth: 1, borderBottomColor: colors.line }}>
+        <View style={{ flex: 1, gap: 2 }}>
+          <T variant="body">使った時間を出す</T>
+          <T variant="note" color={colors.sub}>今日そのアプリで使った時間と、今日の残り</T>
+        </View>
+        <Switch accessibilityLabel="使った時間を出す" value={timeSettings?.showUsed ?? true} onValueChange={(on) => { void repos.local.setShowUsed(on); }}
+          trackColor={{ false: colors.line, true: colors.ink }} thumbColor={colors.surface} ios_backgroundColor={colors.line} testID="show-used-toggle" />
+      </View>
+      <Row title="人生の残りを週で出す" value={lifeWeeks != null ? `約 ${formatCount(lifeWeeks)}週` : 'オフ'} onPress={() => router.push('/life-weeks')}
+        testID="open-life-weeks" valueTestID="life-weeks-value" />
+      <Row title="週のふりかえり" sub="使った時間・閉じた回数・開かなかった日" onPress={() => router.push('/week')} testID="open-week" />
+      <T variant="note" color={colors.sub} style={{ marginTop: space.m }}>時間・回数は端末の中だけ。同期しません</T>
+
       <SectionTitle title="アカウントと同期" />
       <Row title="ログイン" value={signedIn ? 'ログインしています' : 'ログインしていません'} valueTestID="account-status" />
       {!signedIn && (

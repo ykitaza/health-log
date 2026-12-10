@@ -27,6 +27,7 @@ export function CloseMoment({ outcome, reduced, holdMs = CLOSE_HOLD_MS, onDone }
   const t = closeMomentText(result, first);
   const before = result.closesToday > 1 ? result.closesToday - 1 : null;
   const [count, setCount] = useState<number | null>(reduced ? result.closesToday : before);
+  const [today] = useState(() => todayKey(Date.now()));
   const done = useRef(false);
   const finish = useRef(onDone);
   finish.current = onDone;
@@ -57,7 +58,7 @@ export function CloseMoment({ outcome, reduced, holdMs = CLOSE_HOLD_MS, onDone }
         <T variant="bodyM" color={colors.sub} style={{ fontVariant: ['tabular-nums'] }} testID="close-moment-sub">{t.sub}</T>
         {t.note && <T variant="note" color={colors.sub} testID="close-moment-note">{t.note}</T>}
         <View style={{ alignSelf: 'stretch', marginTop: space.l }}>
-          <WeekRings days={result.week.days} today={todayKey(Date.now())} size={30} testID="close-moment-week" />
+          <WeekRings days={result.week.days} today={today} size={30} testID="close-moment-week" />
         </View>
         <Emph text={t.week} style={{ marginTop: space.m }} testID="close-moment-week-text" />
         {t.legend && <View style={{ marginTop: space.s }}><RingLegend /></View>}
