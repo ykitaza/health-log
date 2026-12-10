@@ -17,3 +17,29 @@ describe('端末だけの設定（使う AI）', () => {
     expect(await repos.local.chatApp()).toBe('claude');
   });
 });
+
+describe('端末だけの設定（時間と閉じる・#36）', () => {
+  it('既定は使った時間を出す・人生の残りの週はオフ（85歳）。変えても同期の送る列には積まない', async () => {
+    const { repos, db } = await setup();
+    expect(await repos.local.timeSettings()).toEqual({ showUsed: true, life: { on: false, birth: null, age: 85 } });
+    await repos.local.setShowUsed(false);
+    await repos.local.setLife({ on: true, birth: '1985-04', age: 90 });
+    expect(await repos.local.timeSettings()).toEqual({ showUsed: false, life: { on: true, birth: '1985-04', age: 90 } });
+    await repos.local.setLife({ on: false, birth: '1985-04', age: 90 });
+    expect((await repos.local.timeSettings()).life).toEqual({ on: false, birth: '1985-04', age: 90 });
+    expect(await outbox(db)).toEqual([]);
+  });
+
+  it('生まれた年月が読めなければオフ、知らない年齢は 85', async () => {
+    const { repos, db } = await setup();
+    await db.runAsync("INSERT INTO sync_meta (key, value) VALUES ('life.on', '1'), ('life.birth', '1985-4'), ('life.age', '100')", []);
+    expect((await repos.local.timeSettings()).life).toEqual({ on: false, birth: null, age: 85 });
+  });
+
+  it('閉じた瞬間を見せたことを残す', async () => {
+    const { repos } = await setup();
+    expect(await repos.local.closeShown()).toBe(false);
+    await repos.local.markCloseShown();
+    expect(await repos.local.closeShown()).toBe(true);
+  });
+});

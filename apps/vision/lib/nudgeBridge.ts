@@ -4,6 +4,7 @@
  * 関数は ? にしてある（古い APK に EAS Update で新しい JS が届いたときに、ない関数を呼ばないため）
  */
 import { requireOptionalNativeModule } from 'expo';
+import { Platform } from 'react-native';
 import type { NudgeMode } from './nudge';
 import type { candidateOf } from './todayOne';
 
@@ -149,6 +150,8 @@ export type VisionNudgeApi = {
   recordClose?(packageName: string | null): NudgeCloseResult;
   /** ホームへ戻す（ACTION_MAIN＋CATEGORY_HOME）。今日のひとつが前にあれば閉じる。ホームを開けたら true */
   goHome?(): boolean;
+  /** 閉じた瞬間（C1）の触覚（Android 11 以降は CONFIRM、それより前は VIRTUAL_KEY。端末の触覚の設定に従う） */
+  confirmHaptic?(): boolean;
   /** 「閉じる」：数えてホームへ戻す（recordClose＋goHome）。閉じたあとの回数を返す */
   closeToHome?(packageName: string | null): NudgeCloseResult;
   /** 今日のこのアプリの記録（使った時間・〜ぶり・今日の残り・きのうの状態） */
@@ -177,4 +180,11 @@ export type VisionNudgeApi = {
 /** ネイティブが読んで描き直した画像（キャッシュの file://）。読めなければ error だけ */
 export type NativeImage = { uri?: string; width?: number; height?: number; error?: string };
 
-export const VisionNudge = requireOptionalNativeModule<VisionNudgeApi>('VisionNudge');
+/**
+ * E2E 用：web で、テストが先に入れた偽のモジュール（window.__visionNudgeFake。e2e/timeClose.spec.ts）。
+ * ネイティブのモジュールがあるとき・web でないとき・入れていないときは使わない
+ */
+const webFake = (): VisionNudgeApi | null =>
+  Platform.OS === 'web' ? ((globalThis as { __visionNudgeFake?: VisionNudgeApi }).__visionNudgeFake ?? null) : null;
+
+export const VisionNudge = requireOptionalNativeModule<VisionNudgeApi>('VisionNudge') ?? webFake();
