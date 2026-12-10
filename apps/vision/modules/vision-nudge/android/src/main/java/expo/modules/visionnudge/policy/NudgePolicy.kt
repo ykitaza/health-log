@@ -6,6 +6,8 @@ enum class NudgeMode(val wire: String) {
   AFTER_WATCH("after_20min"),
   /** 開くたびに（ほかのアプリ・ホームから入るたび。試すとき用） */
   EVERY_TIME("every_time"),
+  /** 開いたときと、20分ごと（入ったときに出し、続けて見ている間は20分ごとに出す。新しく登録するアプリの既定） */
+  OPEN_AND_EVERY_WATCH("open_and_every_20min"),
   OFF("off");
 
   companion object {
@@ -63,6 +65,10 @@ enum class NudgeReason {
   SHOW_AFTER_WATCH,
   /** 開くたびに出す（入り直したので出す） */
   SHOW_EVERY_TIME,
+  /** 開いたときと、20分ごと：入ったので出す */
+  SHOW_ON_OPEN,
+  /** 開いたときと、20分ごと：続けて見ていて20分たったので出す */
+  SHOW_EVERY_WATCH,
   /** このアプリ自身（今日のひとつを含む）・通知のシェードなど。見ていた状態を変えない */
   IGNORED,
   /** 登録していないアプリ・ホームに移った。見ていた時間を切る */
@@ -90,6 +96,8 @@ enum class NudgeReason {
   STALE_TIMER,
   /** 画面が消えた */
   SCREEN_OFF,
+  /** 今日のひとつの「閉じる」か一歩の開く先でアプリを離れた。見ていた時間を切る */
+  CLOSED,
 }
 
 /**
@@ -185,15 +193,28 @@ object NudgePolicy {
           cancelTimer = switched,
         )
       }
+      // 入ったときに出し、20分ごとのタイマーを置く（出さない時間・場面がないときも置く。鳴ったときに見直す）
+      NudgeMode.OPEN_AND_EVERY_WATCH -> {
+        val blocked = blockedBy(now, config, env)
+        NudgeDecision(
+          show = blocked == null,
+          reason = blocked ?: NudgeReason.SHOW_ON_OPEN,
+          state = entered,
+          cancelTimer = switched,
+          timerAt = now + watchMillis(config),
+        )
+      }
       NudgeMode.OFF -> error("unreachable")
     }
   }
 
   /** 20分のタイマーが鳴った。pkg はタイマーを置いたときのアプリ */
   fun onWatchTimer(pkg: String, now: Long, config: NudgeConfig, env: NudgeEnv, state: NudgeState): NudgeDecision {
-    if (state.watchingPackage != pkg || config.apps[pkg] != NudgeMode.AFTER_WATCH) {
+    val mode = config.apps[pkg]
+    if (state.watchingPackage != pkg || (mode != NudgeMode.AFTER_WATCH && mode != NudgeMode.OPEN_AND_EVERY_WATCH)) {
       return NudgeDecision(false, NudgeReason.STALE_TIMER, state)
     }
+    if (mode == NudgeMode.OPEN_AND_EVERY_WATCH) return everyWatch(now, config, env, state)
     if (state.firedThisWatch) {
       return NudgeDecision(false, NudgeReason.ALREADY_FIRED, state)
     }
@@ -219,6 +240,39 @@ object NudgePolicy {
     if (!launched || pkg == null || decision.reason != NudgeReason.SHOW_FIRST_OF_DAY) return state
     return state.copy(lastShownDay = state.lastShownDay + (pkg to DayClock.dayIndex(now)))
   }
+
+  /**
+   * 開いたときと、20分ごと：入った時刻から 20分・40分・… に出す。鳴るたびに次の区切りにタイマーを置き直す
+   * （出さない時間・場面がないときも置き直し、出せるようになった次の区切りで出す）
+   */
+  private fun everyWatch(now: Long, config: NudgeConfig, env: NudgeEnv, state: NudgeState): NudgeDecision {
+    val w = watchMillis(config)
+    val elapsed = now - state.watchStartedAt
+    if (elapsed < w) {
+      return NudgeDecision(false, NudgeReason.WATCHING, state, cancelTimer = true, timerAt = state.watchStartedAt + w)
+    }
+    val next = state.watchStartedAt + (elapsed / w + 1) * w
+    val blocked = blockedBy(now, config, env)
+    return NudgeDecision(
+      show = blocked == null,
+      reason = blocked ?: NudgeReason.SHOW_EVERY_WATCH,
+      state = state,
+      cancelTimer = true,
+      timerAt = next,
+    )
+  }
+
+  /**
+   * 今日のひとつの「閉じる」（ホームへ）か、一歩の開く先を開いた。見ていた時間を切る。
+   * サービスはホーム・登録アプリ・このアプリしか受け取らないので、一歩の開く先（ブラウザなど）に移ったことは見えない。
+   * ここで離れたことにし、戻ってきたら入り直しとみなす
+   */
+  fun onClosed(state: NudgeState): NudgeDecision = NudgeDecision(
+    show = false,
+    reason = NudgeReason.CLOSED,
+    state = state.copy(watchingPackage = null, watchStartedAt = 0L, firedThisWatch = false),
+    cancelTimer = state.watchingPackage != null,
+  )
 
   /** 今日の記録を消す（設定の診断から）。最後に出した日と、見ていた状態を消す（次に開いたら入り直しとみなす） */
   fun clearToday(state: NudgeState): NudgeState =

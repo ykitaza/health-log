@@ -127,7 +127,7 @@ class RealizedMomentFields(FieldsModel):
 class NudgeAppFields(FieldsModel):
     package_name: _text(m.MAX_PACKAGE, 1) = None
     label: _text(m.MAX_APP_LABEL, 1) = None
-    mode: Literal["first_of_day", "after_20min", "every_time", "off"] = None
+    mode: Literal["open_and_every_20min", "first_of_day", "after_20min", "every_time", "off"] = None
     sort_order: SortOrder = None
 
 

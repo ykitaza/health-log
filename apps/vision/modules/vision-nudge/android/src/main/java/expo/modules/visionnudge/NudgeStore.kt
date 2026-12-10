@@ -9,12 +9,19 @@ import expo.modules.visionnudge.policy.NudgeMode
 import expo.modules.visionnudge.policy.NudgeStep
 import expo.modules.visionnudge.policy.QuietHours
 import expo.modules.visionnudge.policy.TodayPick
+import expo.modules.visionnudge.policy.AliveSpan
+import expo.modules.visionnudge.policy.AppDay
+import expo.modules.visionnudge.policy.DayClock
+import expo.modules.visionnudge.policy.OpenWatch
+import expo.modules.visionnudge.policy.UsageLog
+import expo.modules.visionnudge.policy.UsageRecorder
 import org.json.JSONArray
 import org.json.JSONObject
 
 /**
  * 端末の中だけに置くもの（SharedPreferences。同期しない）：
- * RN から渡された設定と候補（JSON のまま）、アプリごとの最後に出した日、最後に出した場面。
+ * RN から渡された設定と候補（JSON のまま）、アプリごとの最後に出した日、最後に出した場面、
+ * 1日×登録アプリの記録と見守りの生存の記録（UsageLog。60日より古いものは消す）。
  * ネイティブは端末の SQLite を読まないので、RN が保存・同期のあとに setConfig・setCandidates で写す
  */
 class NudgeStore(context: Context) {
@@ -84,6 +91,36 @@ class NudgeStore(context: Context) {
     prefs.edit().remove(KEY_LAST_SHOWN).remove(KEY_LAST_PICK).apply()
   }
 
+  /** 1日×登録アプリの記録と生存の記録（プロセスの中で1つを共有する。サービスとモジュールが同じものを読み書きする） */
+  fun usage(): UsageLog = synchronized(USAGE_LOCK) { loadUsage() }
+
+  /**
+   * 記録を変えて保存する（読み・変え・書くを1つの鍵の中で）。変えた後のものを返す。
+   * 生存の記録を進めただけ（touch）のときは、TOUCH_SAVE_MS ごとにしか書かない
+   */
+  fun updateUsage(f: (UsageLog) -> UsageLog): UsageLog = synchronized(USAGE_LOCK) {
+    val before = loadUsage()
+    val after = f(before)
+    if (after != before) {
+      cachedUsage = after
+      val onlyTouched = after.days == before.days && after.open == before.open && after.alive.size == before.alive.size
+      if (!onlyTouched || UsageRecorder.touchWorthSaving(savedUsage ?: before, after)) {
+        prefs.edit().putString(KEY_USAGE, usageJson(after)).apply()
+        savedUsage = after
+      }
+    }
+    after
+  }
+
+  private fun loadUsage(): UsageLog {
+    cachedUsage?.let { return it }
+    val raw = prefs.getString(KEY_USAGE, null)
+    val log = raw?.let { runCatching { parseUsage(it) }.getOrNull() } ?: UsageLog()
+    cachedUsage = log
+    savedUsage = log
+    return log
+  }
+
   /**
    * 最後の判定（診断）。登録したアプリの判定だけを残す（このアプリやホームに移ったときに上書きしない）。
    * パッケージ名は登録したアプリのものだけで、画面の中身は持たない
@@ -106,6 +143,11 @@ class NudgeStore(context: Context) {
     private const val KEY_LAST_SHOWN = "lastShownDay"
     private const val KEY_LAST_PICK = "lastPick"
     private const val KEY_LAST_DECISION = "lastDecision"
+    private const val KEY_USAGE = "usage"
+    private val USAGE_LOCK = Any()
+    /** 読んだ記録（プロセスの中で1つ）。savedUsage は最後に書いたもの */
+    @Volatile private var cachedUsage: UsageLog? = null
+    @Volatile private var savedUsage: UsageLog? = null
     const val TAG = "VisionNudge"
     const val META_WATCH_MINUTES = "expo.modules.visionnudge.WATCH_MINUTES"
 
@@ -177,9 +219,10 @@ class NudgeStore(context: Context) {
 
     /**
      * 今日のひとつ（TodayOne）に渡すもの（apps/vision/lib/todayOne.ts の TodayOneProps）：
-     * RN が渡した候補の aspiration と、選んだ一歩をそのまま返す
+     * RN が渡した候補の aspiration と、選んだ一歩をそのまま返す。
+     * app は今日のひとつを出した登録アプリ（パッケージ名と名前。閉じた回数・今日の時間を読むため）。設定の「試す」では null
      */
-    fun propsOf(pick: TodayPick, candidatesJson: String): JSONObject? {
+    fun propsOf(pick: TodayPick, candidatesJson: String, app: Pair<String, String>? = null): JSONObject? {
       val arr = JSONArray(candidatesJson)
       for (i in 0 until arr.length()) {
         val c = arr.getJSONObject(i)
@@ -190,9 +233,60 @@ class NudgeStore(context: Context) {
         for (j in 0 until steps.length()) {
           if (steps.getJSONObject(j).getString("id") == pick.step?.id) step = steps.getJSONObject(j)
         }
-        return JSONObject().put("aspiration", a).put("step", step)
+        val appJson: Any = app?.let { (pkg, label) -> JSONObject().put("packageName", pkg).put("label", label) } ?: JSONObject.NULL
+        return JSONObject().put("aspiration", a).put("step", step).put("app", appJson)
       }
       return null
+    }
+
+    /**
+     * 記録を JSON に：{"days":{"YYYY-MM-DD":{"<パッケージ名>":{"o":開いた,"c":閉じた,"u":使ったミリ秒,"l":最後に離れた時刻}}},
+     * "open":{"pkg","at"}|null,"alive":[[つながった時刻,最後に動いていた時刻],…]}
+     */
+    fun usageJson(log: UsageLog): String {
+      val days = JSONObject()
+      for ((day, apps) in log.days.toSortedMap()) {
+        val obj = JSONObject()
+        for ((pkg, d) in apps) {
+          obj.put(pkg, JSONObject().put("o", d.opens).put("c", d.closes).put("u", d.usedMs).put("l", d.lastLeftAt ?: JSONObject.NULL))
+        }
+        days.put(DayClock.dayKey(day), obj)
+      }
+      val alive = JSONArray()
+      log.alive.forEach { alive.put(JSONArray().put(it.startedAt).put(it.lastSeenAt)) }
+      return JSONObject()
+        .put("days", days)
+        .put("open", log.open?.let { JSONObject().put("pkg", it.pkg).put("at", it.startedAt) } ?: JSONObject.NULL)
+        .put("alive", alive)
+        .toString()
+    }
+
+    /** usageJson の逆。読めない日・項目は飛ばす */
+    fun parseUsage(json: String): UsageLog {
+      val obj = JSONObject(json)
+      val days = LinkedHashMap<Long, Map<String, AppDay>>()
+      obj.optJSONObject("days")?.let { daysJson ->
+        for (key in daysJson.keys()) {
+          val day = DayClock.dayIndexOf(key) ?: continue
+          val appsJson = daysJson.optJSONObject(key) ?: continue
+          days[day] = appsJson.keys().asSequence().mapNotNull { pkg ->
+            val d = appsJson.optJSONObject(pkg) ?: return@mapNotNull null
+            pkg to AppDay(
+              opens = d.optInt("o", 0),
+              closes = d.optInt("c", 0),
+              usedMs = d.optLong("u", 0L),
+              lastLeftAt = if (d.isNull("l")) null else d.optLong("l"),
+            )
+          }.toMap()
+        }
+      }
+      val open = obj.optJSONObject("open")?.let { o -> OpenWatch(o.getString("pkg"), o.getLong("at")) }
+      val aliveJson = obj.optJSONArray("alive") ?: JSONArray()
+      val alive = (0 until aliveJson.length()).mapNotNull { i ->
+        val a = aliveJson.optJSONArray(i) ?: return@mapNotNull null
+        AliveSpan(a.getLong(0), a.getLong(1))
+      }
+      return UsageLog(days, open, alive)
     }
 
     private fun JSONObject.optNullableString(key: String): String? = if (isNull(key)) null else optString(key)
