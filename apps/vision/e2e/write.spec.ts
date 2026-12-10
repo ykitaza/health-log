@@ -174,17 +174,20 @@ test('出すアプリ（F）：トグルでオフにし、出し方を変え、�
   await expect(byTest(page, 'quiet-value')).toHaveText('23:00–7:00');
 });
 
-test('今日のひとつ（I1・I1b、開発用の画面）：開く先のある一歩が主。ない一歩は主ボタンなしで「やった」。場面の行を押すと場面へ', async ({ page }) => {
+test('今日のひとつ（v8、開発用の画面）：開く先のある一歩は「代わりに」の枠のボタン。ない一歩は「やった」。場面の行を押すと場面へ', async ({ page }) => {
   await setNow(page);
   await writeFirst(page);
   await byTest(page, 'pick-apps-sheet').getByRole('button', { name: '閉じる' }).last().click();
   await page.goto('/dev/today-one');
   await expect(byTest(page, 'today-one-text')).toHaveText('職場で新しく知ったことを話したら、「それ詳しく」と頼られている');
   await expect(byTest(page, 'today-one-step')).toContainText('気になった技術記事を1本読む');
-  await expect(byTest(page, 'today-one-step')).toContainText('5分 ・ Zenn のトレンドを開く');
-  // 閉じるのは「このまま見る」1つ（「この場面を見る」のボタンはない）
+  await expect(byTest(page, 'today-one-step')).toContainText('代わりに');
+  // 「この場面を見る」のボタンはない。下は「このまま見る」（文字）と「閉じる」（主ボタン）
   await expect(page.getByRole('button', { name: 'この場面を見る', exact: true })).toHaveCount(0);
   await expect(byTest(page, 'today-one-close')).toHaveText('このまま見る');
+  await expect(byTest(page, 'today-one-home')).toHaveText('閉じる');
+  // ネイティブのモジュールがない web では、時間の段は出さない
+  await expect(byTest(page, 'today-one-time')).toHaveCount(0);
 
   await page.goto('/dev/today-one?step=none');
   await expect(byTest(page, 'today-one-step-text')).toHaveText('読んだことを3行でメモする');

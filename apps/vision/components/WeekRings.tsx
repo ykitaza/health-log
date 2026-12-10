@@ -33,7 +33,7 @@ export function RingLegend({ testID }: { testID?: string }) {
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: space.m, rowGap: space.xs }} testID={testID}>
       {items.map(([state, label]) => (
         <View key={state} style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
-          <DayRing state={state} count={0} size={14} />
+          <DayRing state={state} count={null} size={14} />
           <T variant="small" color={colors.sub}>{label}</T>
         </View>
       ))}

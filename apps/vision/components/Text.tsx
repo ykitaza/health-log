@@ -19,7 +19,7 @@ export function T({ variant = 'body', color = colors.ink, style, ...rest }: Text
 export function Emph({ text, variant = 'note', color = colors.sub, numColor = colors.ink, testID, style }: {
   text: string; variant?: TextVariant; color?: string; numColor?: string; testID?: string; style?: TextProps['style'];
 }) {
-  const parts = text.split(/(\d[\d,]*(?:時間|分|回|週|日))/);
+  const parts = text.split(/(\d[\d,]*(?:時間|分|回|週|日)(?:未満)?)/);
   return (
     <T variant={variant} color={color} testID={testID} style={[{ fontVariant: ['tabular-nums'] }, style]}>
       {parts.map((p, i) => (i % 2 === 1 ? <Text key={i} style={{ fontFamily: 'NotoSansJP_700Bold', color: numColor }}>{p}</Text> : p))}
