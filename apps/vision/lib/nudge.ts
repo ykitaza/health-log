@@ -11,22 +11,26 @@ export const NUDGE_SETTING_ID = 'current';
 /** 出すアプリの ID（パッケージ名から決める。小文字） */
 export const nudgeAppId = (packageName: string) => uuid5(VISION_NAMESPACE, packageName).toLowerCase();
 
-/** every_time（開くたびに）は、ほかのアプリ・ホームから入るたびに出す（試すとき用） */
-export type NudgeMode = 'first_of_day' | 'after_20min' | 'every_time' | 'off';
-export const MODES: NudgeMode[] = ['first_of_day', 'after_20min', 'every_time', 'off'];
+/**
+ * every_time（開くたびに）は、ほかのアプリ・ホームから入るたびに出す（試すとき用）。
+ * open_and_every_20min（開いたときと、20分ごと）は、入ったときに出し、続けて見ている間は20分ごとに出す（新しく登録するアプリの既定）
+ */
+export type NudgeMode = 'open_and_every_20min' | 'first_of_day' | 'after_20min' | 'every_time' | 'off';
+export const MODES: NudgeMode[] = ['open_and_every_20min', 'first_of_day', 'after_20min', 'every_time', 'off'];
 export const MODE_LABEL: Record<NudgeMode, string> = {
-  first_of_day: '1日の最初の1回', after_20min: '20分見たら1回', every_time: '開くたびに', off: 'オフ',
+  open_and_every_20min: '開いたときと、20分ごと', first_of_day: '1日の最初の1回', after_20min: '20分見たら1回', every_time: '開くたびに', off: 'オフ',
 };
 /** 出し方のシートで、選ぶものの下に出す一言（Figma v6 の F2） */
 export const MODE_DESC: Record<Exclude<NudgeMode, 'off'>, string> = {
+  open_and_every_20min: '開いたときに出し、続けて見ている間は20分ごとに',
   first_of_day: 'その日はじめて開いたときだけ',
   after_20min: '続けて20分見たときに、ひと区切りとして',
   every_time: '開くたびに出ます。試すとき向け',
 };
 /** 出し方のシートで選べるもの。「出さない」は置かない（オンとオフは行のトグルだけ。オフのアプリで選ぶとオンになる） */
-export const CHOOSABLE_MODES: Exclude<NudgeMode, 'off'>[] = ['first_of_day', 'after_20min', 'every_time'];
-/** 新しく足したアプリ・オンにしたアプリの出し方 */
-export const DEFAULT_MODE: NudgeMode = 'first_of_day';
+export const CHOOSABLE_MODES: Exclude<NudgeMode, 'off'>[] = ['open_and_every_20min', 'first_of_day', 'after_20min', 'every_time'];
+/** 新しく足したアプリ・オンにしたアプリの出し方（もう出しているアプリの出し方は変えない） */
+export const DEFAULT_MODE: NudgeMode = 'open_and_every_20min';
 
 /** ネイティブのモジュール（listLaunchableApps）がないときの候補（Figma の O1・F と同じ4つ） */
 export const PRESET_APPS: { packageName: string; label: string }[] = [

@@ -65,6 +65,61 @@ export type NudgeDiagnostics = {
   } | null;
 };
 
+/**
+ * 1日（午前4時で区切る）の状態（週の輪の列）。
+ * not_opened：開かなかった（その日ずっと見守りが動いていて、登録アプリを開かなかった。過ぎた日だけ）・closed：閉じた（closes 回）・
+ * opened：開いたが閉じなかった・no_record：記録なし（見守りが止まっていたことがある）・pending：まだ（先の日。今日は開くまで）
+ */
+export type NudgeDayState = 'not_opened' | 'closed' | 'opened' | 'no_record' | 'pending';
+
+export type NudgeDayUsage = {
+  /** YYYY-MM-DD（午前4時で区切る日） */
+  day: string;
+  /** 0 が月曜、6 が日曜 */
+  weekday: number;
+  state: NudgeDayState;
+  opens: number;
+  closes: number;
+  /** 使った時間（ミリ秒。入ってから離れるまで。画面が消えたら止める。目安なので画面では「約」を付ける） */
+  usedMs: number;
+};
+
+/** 週（月曜の午前4時から7日）。closes・usedMs は7日の合計 */
+export type NudgeWeekUsage = { start: string; days: NudgeDayUsage[]; closes: number; usedMs: number };
+
+/** 今日のこのアプリの記録（getTodayUsage） */
+export type NudgeTodayUsage = {
+  day: string;
+  /** このアプリで今日使った時間（ミリ秒。見ている途中の分も入れる） */
+  usedMs: number;
+  /** このアプリを今日開いた回数（今入っている分も入れる。1 なら今日はじめて） */
+  opens: number;
+  /** このアプリで今日閉じた回数と、登録アプリをまたいだ合計 */
+  closes: number;
+  closesAllApps: number;
+  /** このアプリから最後に離れた時刻（エポックのミリ秒。60日より前は残っていない） */
+  lastLeftAt: number | null;
+  /**
+   * 〜ぶり：起点（from）から、このアプリに入った時刻（見ていなければ今）まで。
+   * 起点は 最後に離れた時刻（left）と、今日の出さない時間の終わり（quiet_end。なければ今日の午前4時 day_start）の遅いほう。
+   * 30分未満・起点から見守りが止まっていたことがあるときは null
+   */
+  since: { ms: number; from: number; kind: 'left' | 'quiet_end' | 'day_start' } | null;
+  /** 今日の残り：出さない時間の始まり（endsAt）まで。なければ 24:00 まで。出さない時間の中では 0 */
+  remaining: { ms: number; endsAt: string };
+  /** このアプリのきのうの状態 */
+  yesterday: NudgeDayState;
+};
+
+/** 閉じたあとの回数（recordClose・closeToHome）。回数は登録アプリをまたいだ合計 */
+export type NudgeCloseResult = {
+  /** 数えたか（設定の「試す」から出したときは、どのアプリでもないので数えない） */
+  counted: boolean;
+  closesToday: number;
+  closesThisWeek: number;
+  week: NudgeWeekUsage;
+};
+
 export type VisionNudgeApi = {
   getStatus?(): Promise<NudgeStatus>;
   openSettings?(target: SettingsTarget): Promise<void>;
@@ -85,8 +140,21 @@ export type VisionNudgeApi = {
    * NudgeCandidateInput[] を JSON の文字列にして渡す（配列のままだと、入れ子の null で Expo の変換が失敗する）
    */
   setCandidates?(candidatesJson: string): Promise<void>;
-  /** 今日のひとつ（透過の Activity）を閉じる */
+  /** 今日のひとつ（透過の Activity）を閉じる（暗幕・戻る・「このまま見る」。数えない） */
   closeTodayOne?(): void;
+  /**
+   * 「閉じる」を1回数える（今日のひとつの「閉じる」・一歩の開く先を開いた）。packageName は今日のひとつを出した登録アプリ（TodayOneProps の app）。
+   * 見ていたアプリを離れたことにする。ホームへは行かない（閉じた瞬間を見せてから goHome）
+   */
+  recordClose?(packageName: string | null): NudgeCloseResult;
+  /** ホームへ戻す（ACTION_MAIN＋CATEGORY_HOME）。今日のひとつが前にあれば閉じる。ホームを開けたら true */
+  goHome?(): boolean;
+  /** 「閉じる」：数えてホームへ戻す（recordClose＋goHome）。閉じたあとの回数を返す */
+  closeToHome?(packageName: string | null): NudgeCloseResult;
+  /** 今日のこのアプリの記録（使った時間・〜ぶり・今日の残り・きのうの状態） */
+  getTodayUsage?(packageName: string): NudgeTodayUsage;
+  /** 週の日ごとの状態・使った時間・閉じた回数。packageName が null なら登録アプリをまたいだ合計。weekOffset は 0 が今週、-1 が先週 */
+  getWeekUsage?(packageName: string | null, weekOffset: number): NudgeWeekUsage;
   /** 開発用：判定を通さずに、今の候補から今日のひとつを出す（出せたら true）。新しくは showNow */
   showTodayOneNow?(): Promise<boolean>;
   /** 設定の「今日のひとつを試す」：判定を飛ばしてすぐ出す。最後に出した日は残さない */

@@ -32,6 +32,11 @@ export type TodayOneProps = {
   };
   /** 出す一歩。なければ null（「この場面を見る」が主） */
   step: TodayOneStep | null;
+  /**
+   * 今日のひとつを出した登録アプリ（ネイティブが渡す。閉じた回数・今日の時間を読むため）。
+   * 設定の「試す」から出したとき・古い APK・web の開発用の画面では null かない
+   */
+  app?: { packageName: string; label: string } | null;
 };
 
 /** 開く先があるか（I1：一歩が主ボタン、I1b：「この場面を見る」が主） */

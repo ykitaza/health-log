@@ -83,7 +83,10 @@ describe('設定（E）の値', () => {
     expect(modeSummary([app('YouTube', 'first_of_day'), app('X', 'after_20min')])).toBe('アプリごと');
     expect(modeSummary([app('YouTube', 'every_time')])).toBe('開くたびに');
     // 出し方のシートに「出さない」は置かない（オフはトグルだけ）
-    expect(CHOOSABLE_MODES).toEqual(['first_of_day', 'after_20min', 'every_time']);
+    expect(CHOOSABLE_MODES).toEqual(['open_and_every_20min', 'first_of_day', 'after_20min', 'every_time']);
+    // 何も出していないときは、新しく足したときの出し方（開いたときと、20分ごと）
+    expect(modeSummary([])).toBe('開いたときと、20分ごと');
+    expect(modeSummary([app('YouTube', 'open_and_every_20min')])).toBe('開いたときと、20分ごと');
     expect(quietSummary('23:00', '07:00')).toBe('23:00–7:00');
     expect(quietSummary(null, null)).toBe('なし');
     expect(parseHm('7:00')).toBe('07:00');

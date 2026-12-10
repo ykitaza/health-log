@@ -1,6 +1,11 @@
 package expo.modules.visionnudge
 
+import expo.modules.visionnudge.policy.AliveSpan
+import expo.modules.visionnudge.policy.AppDay
+import expo.modules.visionnudge.policy.DayClock
 import expo.modules.visionnudge.policy.NudgeMode
+import expo.modules.visionnudge.policy.OpenWatch
+import expo.modules.visionnudge.policy.UsageLog
 import expo.modules.visionnudge.policy.TodayPicker
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -47,6 +52,33 @@ class NudgeStoreParseTest {
     assertNotNull(props)
     assertEquals("a1", props!!.getJSONObject("aspiration").getString("id"))
     assertTrue(props.isNull("step"))
+    // 設定の「試す」から出したときは、どのアプリの上でもない
+    assertTrue(props.isNull("app"))
+    val withApp = NudgeStore.propsOf(pick, candidatesJson, "com.google.android.youtube" to "YouTube")!!.getJSONObject("app")
+    assertEquals("com.google.android.youtube", withApp.getString("packageName"))
+    assertEquals("YouTube", withApp.getString("label"))
+  }
+
+  @Test
+  fun newModeFromRn() {
+    val json = """{"apps":[{"packageName":"com.google.android.youtube","label":"YouTube","mode":"open_and_every_20min"}],"quietStart":"23:00","quietEnd":"07:00"}"""
+    assertEquals(NudgeMode.OPEN_AND_EVERY_WATCH, NudgeStore.parseConfig(json, 20).apps["com.google.android.youtube"])
+  }
+
+  @Test
+  fun usageRoundTrip() {
+    val log = UsageLog(
+      days = mapOf(
+        DayClock.dayIndexOf("2026-12-01")!! to mapOf("com.google.android.youtube" to AppDay(3, 2, 4_000_000L, 1_764_000_000_000L)),
+        DayClock.dayIndexOf("2026-12-02")!! to mapOf("com.twitter.android" to AppDay(1, 0, 60_000L, null)),
+      ),
+      open = OpenWatch("com.google.android.youtube", 1_764_600_000_000L),
+      alive = listOf(AliveSpan(1_764_000_000_000L, 1_764_500_000_000L), AliveSpan(1_764_550_000_000L, 1_764_600_000_000L)),
+    )
+    assertEquals(log, NudgeStore.parseUsage(NudgeStore.usageJson(log)))
+    assertEquals(UsageLog(), NudgeStore.parseUsage("{}"))
+    // 読めない日は飛ばす
+    assertTrue(NudgeStore.parseUsage("""{"days":{"bad":{"a":{"o":1}}},"open":null,"alive":[]}""").days.isEmpty())
   }
 
   @Test

@@ -7,6 +7,7 @@ import { Button } from '@/components/Button';
 import { Icon } from '@/components/Icon';
 import { Print } from '@/components/Print';
 import { T } from '@/components/Text';
+import type { NudgeCloseResult } from '@/lib/nudgeBridge';
 import { hasTarget, TodayOneProps } from '@/lib/todayOne';
 import { DONE_SLOP } from '@/components/StepRow';
 import { appLabel, targetText } from '@/lib/steps';
@@ -17,8 +18,10 @@ export type TodayOneActions = {
   openStep: () => Promise<boolean>;
   /** 場面の行を押したとき（vision://aspiration/<id>） */
   showScene: () => void;
-  /** 「このまま見る」・暗幕・戻る。何もせずに閉じる */
+  /** 「このまま見る」・暗幕・戻る。何もせずに閉じる（数えない） */
   close: () => void;
+  /** 「閉じる」：数えてホームへ戻す（v8 の主ボタン。画面は別の PR で置く）。閉じたあとの回数（モジュールがなければ null） */
+  closeToHome?: () => NudgeCloseResult | null;
   /** 「やった」（I1b）。最後の日だけを書く */
   done: () => Promise<void>;
 };

@@ -21,6 +21,10 @@ import expo.modules.visionnudge.policy.DayClock
 import expo.modules.visionnudge.policy.LastPick
 import expo.modules.visionnudge.policy.LaunchOutcome
 import expo.modules.visionnudge.policy.TodayLaunch
+import expo.modules.visionnudge.policy.TodayUsage
+import expo.modules.visionnudge.policy.UsageRecorder
+import expo.modules.visionnudge.policy.UsageReport
+import expo.modules.visionnudge.policy.WeekUsage
 import expo.modules.visionnudge.photo.ImageFetcher
 import expo.modules.visionnudge.photo.ImageNormalizer
 import expo.modules.visionnudge.photo.PhotoFailure
@@ -37,7 +41,9 @@ import java.util.UUID
  * - 許可の状態（getStatus）と設定の画面（openSettings：制限付き設定のためのアプリ情報・ユーザー補助・他のアプリの上に表示）
  * - 出すアプリの候補（listLaunchableApps）とそのアイコン（getAppIcon）、出すアプリと出さない時間（setConfig）、今日のひとつの候補（setCandidates）
  * - 開く先：アプリを開く（openApp）、URL を開く（openUrl。アプリに絞れる）
- * - 今日のひとつを閉じる（closeTodayOne）、判定を飛ばして今すぐ出す（showNow。古い名前 showTodayOneNow）
+ * - 今日のひとつを閉じる（closeTodayOne。数えない）、閉じてホームへ（closeToHome。数える）、数えるだけ（recordClose）・ホームへ（goHome）、
+ *   判定を飛ばして今すぐ出す（showNow。古い名前 showTodayOneNow）
+ * - 1日×登録アプリの記録を読む（getTodayUsage・getWeekUsage）
  * - 設定の診断（getDiagnostics）と、今日の記録を消す（clearToday）
  * - 写真：届いた写真の画像を端末で読む（downloadImage）、共有で受け取った画像を写す（takeSharedImage と、受け取ったときの onSharedImage）
  */
@@ -205,7 +211,42 @@ class VisionNudgeModule : Module() {
       NudgeAccessibilityService.refresh()
     }
 
-    /** 今日のひとつを閉じる（暗幕・戻る・「このまま見る」、開く先を開いたあと） */
+    /**
+     * 「閉じる」を1回数える（今日のひとつの「閉じる」・一歩の開く先を開いた）。packageName は今日のひとつを出した登録アプリ
+     * （TodayOneProps の app。設定の「試す」から出したときは null で、数えない）。見ていたアプリを離れたことにする。
+     * 返すのは閉じたあとの回数（登録アプリをまたいだ今日の合計・今週の合計・今週の日ごとの状態）。ホームへは行かない（C1 を見せてから goHome）
+     */
+    Function("recordClose") { packageName: String? ->
+      recordClose(packageName)
+    }
+
+    /** ホームへ戻す（Intent.ACTION_MAIN＋CATEGORY_HOME）。今日のひとつが前にあれば閉じる */
+    Function("goHome") {
+      goHome()
+    }
+
+    /** 「閉じる」：数えて（recordClose）、ホームへ戻す（goHome）。閉じたあとの回数を返す */
+    Function("closeToHome") { packageName: String? ->
+      val counts = recordClose(packageName)
+      goHome()
+      counts
+    }
+
+    /**
+     * 今日のこのアプリの記録：使った時間（見ている途中の分も）・開いた回数・閉じた回数（このアプリと、登録アプリをまたいだ合計）・
+     * 最後に離れた時刻・〜ぶり（30分未満は null）・今日の残り（出さない時間の始まりまで。なければ 24:00）・きのうの状態
+     */
+    Function("getTodayUsage") { packageName: String ->
+      val now = System.currentTimeMillis()
+      todayMap(UsageReport.today(store.usage(), packageName, now, store.config().quiet, serviceAlive()))
+    }
+
+    /** 週（月曜の午前4時から）の日ごとの状態・使った時間・閉じた回数。packageName が null なら登録アプリをまたいだ合計。weekOffset は 0 が今週、-1 が先週 */
+    Function("getWeekUsage") { packageName: String?, weekOffset: Int? ->
+      weekMap(UsageReport.week(store.usage(), packageName, System.currentTimeMillis(), serviceAlive(), weekOffset ?: 0))
+    }
+
+    /** 今日のひとつを閉じる（暗幕・戻る・「このまま見る」、開く先を開いたあと）。数えない */
     Function("closeTodayOne") {
       val activity = appContext.currentActivity as? TodayOneActivity ?: return@Function false
       activity.runOnUiThread { activity.finish() }
@@ -271,6 +312,65 @@ class VisionNudgeModule : Module() {
       Unit
     }
   }
+
+  private fun serviceAlive(): Boolean = NudgeAccessibilityService.instance != null
+
+  private fun recordClose(packageName: String?): Map<String, Any?> {
+    val now = System.currentTimeMillis()
+    val counted = !packageName.isNullOrBlank()
+    val log = if (packageName.isNullOrBlank()) {
+      store.usage()
+    } else {
+      store.updateUsage { UsageRecorder.onClose(it, packageName, now) }.also { NudgeAccessibilityService.onClosed() }
+    }
+    val alive = serviceAlive()
+    val week = UsageReport.week(log, null, now, alive)
+    Log.i(NudgeStore.TAG, "閉じた counted=${counted}")
+    return mapOf(
+      "counted" to counted,
+      "closesToday" to UsageReport.day(log, DayClock.dayIndex(now), null, now, alive).closes,
+      "closesThisWeek" to week.closes,
+      "week" to weekMap(week),
+    )
+  }
+
+  private fun goHome(): Boolean {
+    val ctx = context
+    val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    val started = start(ctx, home)
+    (appContext.currentActivity as? TodayOneActivity)?.let { a -> a.runOnUiThread { a.finish() } }
+    return started
+  }
+
+  private fun weekMap(week: WeekUsage): Map<String, Any?> = mapOf(
+    "start" to DayClock.dayKey(week.startDay),
+    "closes" to week.closes,
+    "usedMs" to week.usedMs.toDouble(),
+    "days" to week.days.map { d ->
+      mapOf(
+        "day" to DayClock.dayKey(d.dayIndex),
+        "weekday" to DayClock.weekdayOf(d.dayIndex),
+        "state" to d.state.wire,
+        "opens" to d.opens,
+        "closes" to d.closes,
+        "usedMs" to d.usedMs.toDouble(),
+      )
+    },
+  )
+
+  private fun todayMap(t: TodayUsage): Map<String, Any?> = mapOf(
+    "day" to DayClock.dayKey(t.dayIndex),
+    "usedMs" to t.usedMs.toDouble(),
+    "opens" to t.opens,
+    "closes" to t.closes,
+    "closesAllApps" to t.closesAllApps,
+    "lastLeftAt" to t.lastLeftAt?.toDouble(),
+    "since" to t.since?.let { mapOf("ms" to it.ms.toDouble(), "from" to it.from.toDouble(), "kind" to it.kind.wire) },
+    "remaining" to mapOf("ms" to t.remaining.ms.toDouble(), "endsAt" to hhmm(t.remaining.endMinute)),
+    "yesterday" to t.yesterday.wire,
+  )
+
+  private fun hhmm(minute: Int): String = String.format(java.util.Locale.ROOT, "%02d:%02d", minute / 60, minute % 60)
 
   private fun showNow(): LaunchOutcome {
     val ctx = context

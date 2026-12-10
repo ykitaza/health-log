@@ -23,6 +23,7 @@ import expo.modules.visionnudge.policy.NudgePolicy
 import expo.modules.visionnudge.policy.NudgeReason
 import expo.modules.visionnudge.policy.NudgeState
 import expo.modules.visionnudge.policy.TodayLaunch
+import expo.modules.visionnudge.policy.UsageRecorder
 
 /**
  * 前に出たアプリのパッケージ名を受け取り、NudgePolicy に聞いて、出すなら TodayOneActivity を起こす。
@@ -31,7 +32,9 @@ import expo.modules.visionnudge.policy.TodayLaunch
  * - packageNames は、つながったときと設定が変わったときに、登録したアプリ・ホームアプリ・このアプリに絞る
  *   （setServiceInfo。docs/vision-design.md の「前面のアプリの検知」）
  * - 「20分見たら1回」は、登録アプリに入ったときに Handler でタイマーを置き、離れたら消す（ポーリングしない）
- * - 画面の消灯（ACTION_SCREEN_OFF）は manifest に書けないので、つながっている間だけ受け取る
+ * - 画面の消灯（ACTION_SCREEN_OFF）と点灯（ACTION_SCREEN_ON）は manifest に書けないので、つながっている間だけ受け取る
+ * - 見ている登録アプリが変わるたびに、1日×登録アプリの記録（開いた回数・使った時間・最後に離れた時刻）を NudgeStore に残す。
+ *   つながったとき・画面の点灯と消灯・出入りのたびに、見守りの生存の記録（UsageRecorder.touch）を進める
  */
 class NudgeAccessibilityService : AccessibilityService() {
   private val handler = Handler(Looper.getMainLooper())
@@ -53,7 +56,10 @@ class NudgeAccessibilityService : AccessibilityService() {
 
   private val screenOff = object : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-      if (intent.action == Intent.ACTION_SCREEN_OFF) apply(NudgePolicy.onScreenOff(state), null)
+      when (intent.action) {
+        Intent.ACTION_SCREEN_OFF -> apply(NudgePolicy.onScreenOff(state), null)
+        Intent.ACTION_SCREEN_ON -> store.updateUsage { UsageRecorder.touch(it, System.currentTimeMillis()) }
+      }
     }
   }
 
@@ -61,9 +67,12 @@ class NudgeAccessibilityService : AccessibilityService() {
     super.onServiceConnected()
     store = NudgeStore(this)
     state = NudgeState(lastShownDay = store.lastShownDay())
+    // 前の動きで見ていた途中を閉じ、生存の記録を新しく始める（途切れた日は「記録なし」になる）
+    store.updateUsage { UsageRecorder.onConnected(it, System.currentTimeMillis()) }
     reload()
     Log.i(TAG, "つながりました apps=${config.activePackages.size} candidates=$candidateCount")
-    ContextCompat.registerReceiver(this, screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF), ContextCompat.RECEIVER_NOT_EXPORTED)
+    val filter = IntentFilter(Intent.ACTION_SCREEN_OFF).apply { addAction(Intent.ACTION_SCREEN_ON) }
+    ContextCompat.registerReceiver(this, screenOff, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
     screenOffRegistered = true
     instance = this
   }
@@ -91,6 +100,7 @@ class NudgeAccessibilityService : AccessibilityService() {
 
   private fun shutdown() {
     if (instance === this) instance = null
+    if (::store.isInitialized) store.updateUsage { UsageRecorder.onShutdown(it, System.currentTimeMillis()) }
     handler.removeCallbacks(timer)
     timerPackage = null
     if (screenOffRegistered) {
@@ -133,7 +143,13 @@ class NudgeAccessibilityService : AccessibilityService() {
   private fun apply(decision: NudgeDecision, pkg: String?) {
     val now = System.currentTimeMillis()
     val before = state.lastShownDay
+    val watchingBefore = state.watchingPackage
     state = decision.state
+    // 記録は今日のひとつを起こす前に（TodayOne が開いた回数・今日の時間を読むので）
+    val watching = state.watchingPackage
+    store.updateUsage {
+      if (watching != watchingBefore) UsageRecorder.onWatching(it, watching, now) else UsageRecorder.touch(it, now)
+    }
     if (decision.cancelTimer) {
       handler.removeCallbacks(timer)
       timerPackage = null
@@ -146,7 +162,7 @@ class NudgeAccessibilityService : AccessibilityService() {
     }
     var launch: LaunchResult? = null
     if (decision.show) {
-      val outcome = show(now)
+      val outcome = show(now, pkg)
       launch = outcome.result
       // 1日の最初の1回の「最後に出した日」は、実際に起こせたときだけ残す
       state = NudgePolicy.afterLaunch(decision, pkg, now, outcome.shown)
@@ -169,13 +185,14 @@ class NudgeAccessibilityService : AccessibilityService() {
   }
 
   /** 今日の場面を選んで、今日のひとつを出す。起こせたかを返す */
-  private fun show(now: Long): LaunchOutcome {
+  private fun show(now: Long, pkg: String?): LaunchOutcome {
     val today = DayClock.dayIndex(now)
     val candidatesJson = store.candidatesJson()
+    val app = pkg?.let { it to (store.appLabels()[it]?.takeIf { l -> l.isNotEmpty() } ?: it) }
     val candidates = runCatching { NudgeStore.parseCandidates(candidatesJson) }.getOrDefault(emptyList())
     val outcome = TodayLaunch.launch(
       candidates, today, store.lastPick(),
-      propsOf = { pick -> runCatching { NudgeStore.propsOf(pick, candidatesJson)?.toString() }.getOrNull() },
+      propsOf = { pick -> runCatching { NudgeStore.propsOf(pick, candidatesJson, app)?.toString() }.getOrNull() },
       start = { props ->
         try {
           startActivity(TodayOneActivity.intent(this, props))
@@ -223,6 +240,15 @@ class NudgeAccessibilityService : AccessibilityService() {
     fun refresh() {
       val service = instance ?: return
       service.handler.post { service.reload() }
+    }
+
+    /**
+     * 今日のひとつの「閉じる」・一歩の開く先を開いた（VisionNudgeModule.recordClose）。見ていたアプリを離れたことにする
+     * （使った時間を切り、20分のタイマーを消す。戻ってきたら入り直し）
+     */
+    fun onClosed() {
+      val service = instance ?: return
+      service.handler.post { service.apply(NudgePolicy.onClosed(service.state), null) }
     }
 
     /** つながっていれば、メモリーの今日の記録（最後に出した日・見ていた状態）も消す。端末の記録は NudgeStore.clearToday */

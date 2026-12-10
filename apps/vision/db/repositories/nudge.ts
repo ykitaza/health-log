@@ -36,13 +36,17 @@ export function nudgeRepository(db: Db, deps: Deps) {
       await upsert(packageName, label, mode, deps.now().toISOString());
     },
 
-    /** はじめて（O1）：選んだアプリを出す（DEFAULT_MODE）、選ばなかった候補で、もう登録しているものは出さないにする */
+    /**
+     * はじめて（O1）：選んだアプリを出す（新しいアプリと、出さないにしていたアプリは DEFAULT_MODE。もう出しているアプリの出し方は変えない）、
+     * 選ばなかった候補で、もう登録しているものは出さないにする
+     */
     async chooseApps(choices: { packageName: string; label: string; on: boolean }[]): Promise<void> {
       const now = deps.now().toISOString();
       await db.withTransactionAsync(async () => {
         for (const c of choices) {
-          const exists = await db.getFirstAsync<{ id: string }>('SELECT id FROM nudge_apps WHERE id = ? AND deleted_at IS NULL', [nudgeAppId(c.packageName)]);
-          if (c.on) await upsert(c.packageName, c.label, DEFAULT_MODE, now);
+          const exists = await db.getFirstAsync<{ id: string; mode: string }>('SELECT id, mode FROM nudge_apps WHERE id = ? AND deleted_at IS NULL', [nudgeAppId(c.packageName)]);
+          const keep = exists && exists.mode !== 'off' && MODES.includes(exists.mode as NudgeMode) ? (exists.mode as NudgeMode) : null;
+          if (c.on) await upsert(c.packageName, c.label, keep ?? DEFAULT_MODE, now);
           else if (exists) await upsert(c.packageName, c.label, 'off', now);
         }
       });
