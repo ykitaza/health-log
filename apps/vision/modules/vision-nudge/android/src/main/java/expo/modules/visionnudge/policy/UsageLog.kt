@@ -78,7 +78,8 @@ object UsageRecorder {
     val touched = touch(log, now)
     if (touched.open?.pkg == pkg) return touched
     val left = leave(touched, now)
-    return if (pkg == null) left else enter(left, pkg, now)
+    // つながったまま何十日も動いても古い日が残らないよう、入るたびに消す
+    return if (pkg == null) left else prune(enter(left, pkg, now), now)
   }
 
   /** 「閉じる」・一歩の開く先を開いた。その日の閉じた回数を足す */

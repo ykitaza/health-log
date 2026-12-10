@@ -240,6 +240,17 @@ class UsageTest {
   }
 
   @Test
+  fun oldDaysAreDroppedWhileConnected() {
+    var log = connected()
+    log = UsageRecorder.onWatching(log, yt, at("2026-11-21T10:00:00"))
+    log = UsageRecorder.onWatching(log, null, at("2026-11-21T10:10:00"))
+    // つながったまま 61日後に入った
+    log = UsageRecorder.onWatching(log, yt, at("2027-01-21T10:00:00"))
+    assertEquals(setOf(day("2027-01-21")), log.days.keys)
+    assertEquals(1, log.alive.size)
+  }
+
+  @Test
   fun touchIsSavedOnlyEveryMinute() {
     val log = connected()
     val t1 = UsageRecorder.touch(log, at("2026-11-20T12:00:30"))
