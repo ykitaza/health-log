@@ -29,12 +29,10 @@ export function CloseMoment({ outcome, reduced, holdMs = CLOSE_HOLD_MS, onDone }
   const [count, setCount] = useState<number | null>(reduced ? result.closesToday : before);
   const [today] = useState(() => todayKey(Date.now()));
   const done = useRef(false);
-  const finish = useRef(onDone);
-  finish.current = onDone;
   const leave = () => {
     if (done.current) return;
     done.current = true;
-    finish.current();
+    onDone();
   };
 
   useEffect(() => {
