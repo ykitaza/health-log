@@ -757,12 +757,12 @@ dependencies = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "pydantic", specifier = ">=2.11" }]
+requires-dist = [{ name = "pydantic", specifier = ">=2.14.4" }]
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "boto3", specifier = ">=1.44.3" },
-    { name = "moto", specifier = ">=5.2.4" },
+    { name = "boto3", specifier = ">=1.44.19" },
+    { name = "moto", specifier = ">=5.2.7" },
     { name = "pytest", specifier = ">=9.1.1" },
 ]
 
