@@ -5,7 +5,7 @@ description = "レポートの境界づけられたコンテキスト（Claude�
 requires-python = ">=3.12"
 dependencies = [
     "anyio>=4.9",
-    "pydantic>=2.11",
+    "pydantic>=2.14.4",
     "sync",
 ]
 
