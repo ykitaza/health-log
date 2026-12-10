@@ -37,7 +37,7 @@ const theme = {
 /**
  * 入口。expo-router の Stack だけ（タブは作らない。一覧が入口）。深い画面は右から 0.25秒、動きを減らす設定ではフェード。
  * 画面の置き場所（app/）：index（一覧 D・はじめて D0。O1・O2 のシート）、aspiration/[id]（詳細 D1・D1z）、write（書く D2・D2f・D2ex・書き直す D2b。下から）、
- * settings（設定 E）、nudge-apps（出すアプリ F）、dev/today-one（開発用：今日のひとつ I1・I1b を web で見る）。
+ * settings（設定 E）、nudge-apps（出すアプリ F）、week（週のふりかえり W1）、life-weeks（人生の残りの週 E4）、dev/today-one（開発用：今日のひとつ I1・C1 を web で見る）。
  * あとで足すもの：シート D3・D4・D4c・D5（#397・#399）。
  * 今日のひとつ（TodayOne）は expo-router の画面ではなく、modules/vision-nudge の透過の Activity から出す（登録は index.ts）。
  * 出すアプリと候補は NudgePush がネイティブに写す

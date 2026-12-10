@@ -85,6 +85,30 @@ export function countStepAsClose(app: App, api: VisionNudgeApi | null = VisionNu
 }
 
 /**
+ * 今日のひとつの「閉じる」（v8）：数えるだけ（閉じた瞬間 C1 を見せてから goHomeFrom でホームへ）。
+ * 数えなかった（設定の「試す」・モジュールがない・古い APK で recordClose か goHome がない）ときは null
+ */
+export function recordCloseFrom(app: App, api: VisionNudgeApi | null = VisionNudge): NudgeCloseResult | null {
+  if (!api?.goHome) return null;
+  const r = countStepAsClose(app, api);
+  return r?.counted ? r : null;
+}
+
+/** ホームへ戻す。goHome がない古い APK では、今までの closeToHome（数えてホームへ、なければ閉じるだけ） */
+export function goHomeFrom(app: App, api: VisionNudgeApi | null = VisionNudge): void {
+  if (api?.goHome) {
+    try {
+      api.goHome();
+      return;
+    } catch {
+      api.closeTodayOne?.();
+      return;
+    }
+  }
+  closeToHome(app, api);
+}
+
+/**
  * 「閉じる」：数えてホームへ戻す。閉じたあとの回数を返す。
  * 古い APK（closeToHome がない）では、今日のひとつを閉じるだけにする（数えない）
  */

@@ -43,6 +43,7 @@ JS から呼ぶ口（`lib/nudgeBridge.ts` の型、`lib/nudgeUsage.ts` が形を
 | `closeToHome(packageName)` | 「閉じる」：数えてホームへ（`ACTION_MAIN`＋`CATEGORY_HOME`）。閉じたあとの回数（今日の合計・今週の合計・今週の日ごとの状態）を返す |
 | `recordClose(packageName)` | 数えるだけ（一歩の開く先を開いたとき。閉じた瞬間を見せてからホームへ行くときは、このあと `goHome`） |
 | `goHome()` | ホームへ戻し、今日のひとつを閉じる |
+| `confirmHaptic()` | 閉じた瞬間（C1）の触覚（Android 11 以降は `CONFIRM`、それより前は `VIRTUAL_KEY`。端末の触覚の設定に従う） |
 | `getTodayUsage(packageName)` | 今日の使った時間・開いた回数・閉じた回数（このアプリと合計）・最後に離れた時刻・〜ぶり（起点は 最後に離れた時刻 と 今日の出さない時間の終わり〈なければ 4:00〉の遅いほう。30分未満・起点から見守りが止まっていたことがあれば null）・今日の残り（出さない時間の始まりまで。なければ 24:00）・きのうの状態 |
 | `getWeekUsage(packageName, weekOffset)` | 週の日ごとの状態・使った時間・閉じた回数（packageName が null なら登録アプリをまたいだ合計。weekOffset -1 で先週） |
 

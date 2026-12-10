@@ -9,6 +9,7 @@ describe('文字の色の組は 4.5:1 以上', () => {
     ['ink', 'paper'], ['ink', 'surface'], ['sub', 'paper'], ['sub', 'surface'],
     ['onInk', 'ink'], // 主ボタン・選んだチップ
     ['onInk', 'seal'], // 落款の字
+    ['onInk', 'accent'], ['accent', 'surface'], ['accent', 'paper'], // 「閉じる」の字・閉じた日の輪の数（#36）
     ['ink', 'catWork'], ['ink', 'catFamily'], ['ink', 'catFriends'], ['ink', 'catSolo'], ['ink', 'catOther'], // 写真なしのプリントの短い名前
     ['sub', 'catWork'], ['sub', 'catFamily'], ['sub', 'catFriends'], ['sub', 'catSolo'], ['sub', 'catOther'], // 分野名
   ];

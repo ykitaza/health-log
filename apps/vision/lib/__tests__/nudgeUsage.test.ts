@@ -1,5 +1,5 @@
 import type { NudgeCloseResult, NudgeWeekUsage, VisionNudgeApi } from '../nudgeBridge';
-import { closeToHome, countStepAsClose, dayStateOf, readTodayUsage, readWeekUsage, todayUsageOf, weekUsageOf } from '../nudgeUsage';
+import { closeToHome, countStepAsClose, goHomeFrom, recordCloseFrom, dayStateOf, readTodayUsage, readWeekUsage, todayUsageOf, weekUsageOf } from '../nudgeUsage';
 
 const day = (d: string, weekday: number, state: string, closes = 0, usedMs = 0) => ({ day: d, weekday, state, opens: closes, closes, usedMs });
 const week = {
@@ -67,5 +67,23 @@ describe('nudgeUsage', () => {
     expect(closeToHome(youtube, old)).toBeNull();
     expect(old.closeTodayOne).toHaveBeenCalledTimes(1);
     expect(closeToHome(youtube, null)).toBeNull();
+  });
+
+  it('今日のひとつの「閉じる」（v8）：数えるだけ（goHome があるときだけ）。数えなかったら null。ホームへは goHomeFrom', () => {
+    const calls: string[] = [];
+    const api: VisionNudgeApi = {
+      recordClose: (p) => { calls.push(`record:${p}`); return p ? closed : { ...closed, counted: false }; },
+      goHome: () => { calls.push('home'); return true; },
+      closeTodayOne: () => { calls.push('close'); },
+    };
+    expect(recordCloseFrom(youtube, api)).toEqual(closed);
+    expect(recordCloseFrom(null, api)).toBeNull();
+    expect(recordCloseFrom(youtube, { recordClose: api.recordClose })).toBeNull();
+    goHomeFrom(youtube, api);
+    expect(calls).toEqual(['record:com.google.android.youtube', 'home']);
+    // goHome のない古い APK は、今までの closeToHome（なければ閉じるだけ）
+    const old: string[] = [];
+    goHomeFrom(youtube, { closeTodayOne: () => { old.push('close'); } });
+    expect(old).toEqual(['close']);
   });
 });

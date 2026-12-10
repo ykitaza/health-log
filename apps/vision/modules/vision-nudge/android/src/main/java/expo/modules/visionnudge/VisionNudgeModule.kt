@@ -13,6 +13,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.util.Log
+import android.view.HapticFeedbackConstants
 import expo.modules.kotlin.exception.CodedException
 import expo.modules.kotlin.functions.Coroutine
 import expo.modules.kotlin.modules.Module
@@ -223,6 +224,14 @@ class VisionNudgeModule : Module() {
     /** ホームへ戻す（Intent.ACTION_MAIN＋CATEGORY_HOME）。今日のひとつが前にあれば閉じる */
     Function("goHome") {
       goHome()
+    }
+
+    /** 閉じた瞬間（C1）の触覚。Android 11 以降は CONFIRM、それより前は VIRTUAL_KEY。端末の触覚の設定に従う（performHapticFeedback） */
+    Function("confirmHaptic") {
+      val activity = appContext.currentActivity ?: return@Function false
+      val constant = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.VIRTUAL_KEY
+      activity.runOnUiThread { activity.window?.decorView?.performHapticFeedback(constant) }
+      true
     }
 
     /** 「閉じる」：数えて（recordClose）、ホームへ戻す（goHome）。閉じたあとの回数を返す */
