@@ -36,7 +36,7 @@ export function TimeBlock({ time, app, step }: { time: TodayTime; app: { package
   });
   const life = time.lifeWeeks != null ? `人生の残り 約 ${formatCount(time.lifeWeeks)}週` : null;
   return (
-    <View style={{ gap: space.s }} testID="today-one-time">
+    <View style={{ gap: 6 }} testID="today-one-time">
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s }}>
         <AppIcon packageName={app.packageName} label={app.label} size={20} />
         <T variant="note" color={colors.sub} numberOfLines={1} style={{ flex: 1 }} testID="today-one-time-label">{headerLabel(h, usage, app.label)}</T>
@@ -46,7 +46,7 @@ export function TimeBlock({ time, app, step }: { time: TodayTime; app: { package
         <View style={{ flex: 1 }} accessible accessibilityLabel={headlineSpeech(h)} testID="today-one-headline">
           <Big h={h} />
         </View>
-        <View style={{ alignItems: 'flex-end', paddingBottom: 4 }}>
+        <View style={{ alignItems: 'flex-end', paddingBottom: 2 }}>
           {h.kind === 'remaining' && <T variant="small" color={colors.sub}>{usage.remaining.endsAt} まで</T>}
           {life && (
             <View accessible accessibilityLabel={`目安の残り 約 ${formatCount(time.lifeWeeks ?? 0)}週`}>
@@ -61,7 +61,7 @@ export function TimeBlock({ time, app, step }: { time: TodayTime; app: { package
   );
 }
 
-const NUM = { fontFamily: fonts.sansBold, fontSize: 34, lineHeight: 44, color: colors.ink, fontVariant: ['tabular-nums'] as const };
+const NUM = { fontFamily: fonts.sansBold, fontSize: 34, lineHeight: 40, color: colors.ink, fontVariant: ['tabular-nums'] as const };
 const UNIT = { fontFamily: fonts.sansMedium, fontSize: 15, color: colors.ink };
 const PRE = { fontFamily: fonts.sans, fontSize: 15, color: colors.sub };
 
@@ -69,7 +69,7 @@ const PRE = { fontFamily: fonts.sans, fontSize: 15, color: colors.sub };
 function Big({ h }: { h: Headline }) {
   if (h.kind === 'yesterday') {
     return (
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s, minHeight: 44 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s, minHeight: 40 }}>
         <DayRing state="not_opened" size={24} />
         <T variant="title" testID="today-one-big">きのうは開かなかった</T>
       </View>

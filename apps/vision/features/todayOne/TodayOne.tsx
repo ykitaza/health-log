@@ -77,7 +77,7 @@ export function TodayOne({ aspiration, step, app, time, closeHoldMs, actions }: 
           style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }]} />
       </Animated.View>
       <Animated.View entering={reduced ? FadeIn.duration(motion.reducedFade) : SlideInDown.duration(motion.duration)}
-        style={[s.sheet, { paddingBottom: space.m + insets.bottom }]} testID="today-one-sheet">
+        style={[s.sheet, { paddingBottom: space.s + insets.bottom }]} testID="today-one-sheet">
         <View style={s.handle} />
         {closed ? (
           <CloseMoment outcome={closed} reduced={reduced} holdMs={closeHoldMs} onDone={goHome} />
@@ -97,7 +97,7 @@ export function TodayOne({ aspiration, step, app, time, closeHoldMs, actions }: 
                 category={aspiration.category} sealed={aspiration.realized} style={s.print} />
               <View style={{ flex: 1, gap: 2 }}>
                 <T variant="small" color={colors.sub}>今日のひとつ</T>
-                <T variant="hand" numberOfLines={2} style={{ fontSize: 16, letterSpacing: 0 }} testID="today-one-text">{aspiration.text}</T>
+                <T variant="hand" numberOfLines={2} style={{ fontSize: 16, lineHeight: 23, letterSpacing: 0 }} testID="today-one-text">{aspiration.text}</T>
               </View>
               <Icon name="chevronRight" size={20} color={colors.sub} />
             </Pressable>
@@ -113,7 +113,7 @@ export function TodayOne({ aspiration, step, app, time, closeHoldMs, actions }: 
             )}
 
             {step && !withTarget && (
-              <View style={{ marginTop: space.m, gap: 2 }}>
+              <View style={{ marginTop: space.s, gap: 0 }}>
                 <T variant="small" color={colors.sub} numberOfLines={1} testID="today-one-practice">{step.practiceText ? `${step.practiceText}の一歩` : '小さな一歩'}</T>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.m }}>
                   <T variant="hand" numberOfLines={2} style={{ flex: 1, letterSpacing: 0 }} testID="today-one-step-text">{step.text}</T>
@@ -147,14 +147,14 @@ const s = StyleSheet.create({
     position: 'absolute', left: 0, right: 0, bottom: 0, maxHeight: '45%',
     backgroundColor: colors.surface, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, paddingHorizontal: GUTTER,
   },
-  handle: { alignSelf: 'center', width: 32, height: 4, borderRadius: 2, backgroundColor: colors.border, marginTop: space.s, marginBottom: space.m },
-  rule: { height: 1, backgroundColor: colors.line, marginTop: space.m, marginBottom: space.s },
+  handle: { alignSelf: 'center', width: 32, height: 4, borderRadius: 2, backgroundColor: colors.border, marginTop: space.s, marginBottom: space.s },
+  rule: { height: 1, backgroundColor: colors.line, marginTop: space.s, marginBottom: space.xs },
   scene: { flexDirection: 'row', alignItems: 'center', gap: space.l, minHeight: TOUCH },
   // プリント S を Figma v8 と同じく少し小さく（写真 80 の幅）
-  print: { width: 86, padding: 3 },
+  print: { width: 76, padding: 3 },
   stepButton: {
-    flexDirection: 'row', alignItems: 'center', gap: space.s, marginTop: space.m, minHeight: TOUCH,
+    flexDirection: 'row', alignItems: 'center', gap: space.s, marginTop: space.s, minHeight: TOUCH,
     borderWidth: 1, borderColor: colors.border, borderRadius: radius.button, paddingHorizontal: space.l,
   },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: space.m, marginTop: space.m },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: space.m, marginTop: space.s },
 });

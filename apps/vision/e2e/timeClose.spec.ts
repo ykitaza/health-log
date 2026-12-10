@@ -71,13 +71,15 @@ async function writeScene(page: Page) {
   await expect(byTest(page, 'list-screen')).toBeVisible();
 }
 
-/** シートが画面の下 45% 以下に収まり、中身（下の「閉じる」まで）がはみ出していない */
-async function expectSheetFits(page: Page) {
+/**
+ * シートの中身（シートの上から下の「閉じる」まで）に、下の余白 8 と端末の下の余白（ナビゲーションバー）の見込み 24 を足しても、画面の下 45% 以下に収まる。
+ * シートは maxHeight 45% で切れるので、シートの高さではなく中身の高さで確かめる
+ */
+async function expectSheetFits(page: Page, inner = 'today-one-content') {
   const vh = page.viewportSize()!.height;
   const sheet = (await byTest(page, 'today-one-sheet').boundingBox())!;
-  const content = (await byTest(page, 'today-one-content').boundingBox())!;
-  expect(sheet.height).toBeLessThanOrEqual(vh * 0.45 + 1);
-  expect(content.y + content.height).toBeLessThanOrEqual(sheet.y + sheet.height + 1);
+  const content = (await byTest(page, inner).boundingBox())!;
+  expect(content.y + content.height - sheet.y + 8 + 24).toBeLessThanOrEqual(vh * 0.45);
 }
 
 test('今日のひとつ（I1）：大きな数は1つ、1日の帯、一歩への置き換え。「閉じる」で閉じた瞬間（C1）を見せてホームへ', async ({ page }) => {
@@ -105,6 +107,7 @@ test('今日のひとつ（I1）：大きな数は1つ、1日の帯、一歩へ�
   await expect(byTest(page, 'close-moment-week-4')).toHaveAttribute('aria-label', '金曜日。開かなかった');
   await expect(byTest(page, 'close-moment-week-5')).toHaveAttribute('aria-label', '土曜日（今日）。閉じた 3回');
   await expect(byTest(page, 'today-one-content')).toHaveCount(0);
+  await expectSheetFits(page, 'close-moment');
   // どこを押してもすぐホームへ
   await byTest(page, 'close-moment').click();
   await expect(byTest(page, 'list-screen')).toBeVisible();
@@ -141,6 +144,7 @@ test('今日のひとつ（I1）の形：〜ぶり・今日はじめて・きの
 });
 
 test('設定（E）：使った時間を出す・人生の残りの週（E4）。オフにすると今日のひとつに時間を出さない', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
   await setNow(page, SAT);
   await fakeNudge(page);
   await writeScene(page);
@@ -161,6 +165,13 @@ test('設定（E）：使った時間を出す・人生の残りの週（E4）�
 
   await page.goto('/dev/today-one');
   await expect(byTest(page, 'today-one-life')).toHaveText('人生の残り 約 2,260週');
+  await expectSheetFits(page);
+  // いちばん高い形：今日の残り（右に「23:00 まで」と人生の残りの2行）・開く先のない一歩
+  await setToday(page, { usedMs: 20_000, opens: 1, remaining: { ms: 799 * MIN, endsAt: '23:00' } });
+  await page.goto('/dev/today-one?step=none');
+  await expect(byTest(page, 'today-one-big')).toHaveText('あと 13時間19分');
+  await expect(byTest(page, 'today-one-life')).toBeVisible();
+  await expectSheetFits(page);
 
   // 使った時間を出す をオフ → 時間の段を出さない（「閉じる」は残る）
   await page.goto('/settings');

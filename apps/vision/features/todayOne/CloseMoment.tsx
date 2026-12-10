@@ -50,17 +50,17 @@ export function CloseMoment({ outcome, reduced, holdMs = CLOSE_HOLD_MS, onDone }
   return (
     <Animated.View entering={FadeIn.duration(reduced ? motion.reducedFade : 200)}>
       <Pressable accessibilityRole="button" accessibilityLabel={`閉じた。${t.sub}。${t.week}。ホームに戻ります`} onPress={leave}
-        style={{ alignItems: 'center', paddingTop: space.s }} testID="close-moment">
+        style={{ alignItems: 'center', paddingTop: space.xs }} testID="close-moment">
         <DayRing state="closed" count={count} size={64} draw={!reduced} swap={!reduced} testID="close-moment-ring" />
-        <T variant="title" style={{ marginTop: space.m }}>閉じた</T>
+        <T variant="title" style={{ marginTop: space.s }}>閉じた</T>
         <T variant="bodyM" color={colors.sub} style={{ fontVariant: ['tabular-nums'] }} testID="close-moment-sub">{t.sub}</T>
         {t.note && <T variant="note" color={colors.sub} testID="close-moment-note">{t.note}</T>}
-        <View style={{ alignSelf: 'stretch', marginTop: space.l }}>
+        <View style={{ alignSelf: 'stretch', marginTop: space.m }}>
           <WeekRings days={result.week.days} today={today} size={30} testID="close-moment-week" />
         </View>
-        <Emph text={t.week} style={{ marginTop: space.m }} testID="close-moment-week-text" />
+        <Emph text={t.week} style={{ marginTop: space.s }} testID="close-moment-week-text" />
         {t.legend && <View style={{ marginTop: space.s }}><RingLegend /></View>}
-        <View style={{ alignSelf: 'stretch', height: 2, backgroundColor: colors.line, marginTop: space.l }}>
+        <View style={{ alignSelf: 'stretch', height: 2, backgroundColor: colors.line, marginTop: space.m }}>
           <Animated.View style={[{ height: 2, backgroundColor: colors.ink }, line]} />
         </View>
         <T variant="small" color={colors.sub} style={{ marginTop: space.xs }}>ホームに戻ります</T>
