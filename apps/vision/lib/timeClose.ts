@@ -67,11 +67,16 @@ export type Headline =
   | { kind: 'used'; ms: number }
   | { kind: 'remaining'; ms: number };
 
+/** 見ている途中（20分ごと・開発版の1分ごと）とみなす今のセッションの長さ */
+const MID_SESSION_MS = 30_000;
+
 export function headlineOf(u: NudgeTodayUsage): Headline {
-  if (u.yesterday === 'not_opened' && u.opens <= 1) return { kind: 'yesterday' };
+  const midSession = (u.sessionMs ?? 0) >= MID_SESSION_MS;
+  const oldApkMidSession = u.sessionMs == null && u.opens <= 1 && u.usedMs >= USED_HEADLINE_MIN * MIN;
+  if (!midSession && !oldApkMidSession && u.yesterday === 'not_opened' && u.opens <= 1) return { kind: 'yesterday' };
   // 起点が出さない時間の終わり・4:00 のときは、今日はじめて開いたので「ぶり」と言わない（本当の前回はきのう）
-  if (u.since && u.since.kind === 'left') return { kind: 'since', ms: u.since.ms, from: u.since.from };
-  if (u.usedMs >= USED_HEADLINE_MIN * MIN) return { kind: 'used', ms: u.usedMs };
+  if (!midSession && u.since && u.since.kind === 'left') return { kind: 'since', ms: u.since.ms, from: u.since.from };
+  if (u.usedMs >= (midSession ? MIN : USED_HEADLINE_MIN * MIN)) return { kind: 'used', ms: u.usedMs };
   return { kind: 'remaining', ms: u.remaining.ms };
 }
 

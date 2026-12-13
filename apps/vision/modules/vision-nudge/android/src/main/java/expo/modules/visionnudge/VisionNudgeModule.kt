@@ -377,6 +377,7 @@ class VisionNudgeModule : Module() {
     "since" to t.since?.let { mapOf("ms" to it.ms.toDouble(), "from" to it.from.toDouble(), "kind" to it.kind.wire) },
     "remaining" to mapOf("ms" to t.remaining.ms.toDouble(), "endsAt" to hhmm(t.remaining.endMinute)),
     "yesterday" to t.yesterday.wire,
+    "sessionMs" to t.sessionMs.toDouble(),
   )
 
   private fun hhmm(minute: Int): String = String.format(java.util.Locale.ROOT, "%02d:%02d", minute / 60, minute % 60)

@@ -110,6 +110,8 @@ export type NudgeTodayUsage = {
   remaining: { ms: number; endsAt: string };
   /** このアプリのきのうの状態 */
   yesterday: NudgeDayState;
+  /** いま見続けている時間（ミリ秒。このアプリを見ていなければ 0。古い APK では undefined） */
+  sessionMs?: number;
 };
 
 /** 閉じたあとの回数（recordClose・closeToHome）。回数は登録アプリをまたいだ合計 */

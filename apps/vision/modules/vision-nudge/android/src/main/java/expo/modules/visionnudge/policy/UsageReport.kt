@@ -59,6 +59,8 @@ data class TodayUsage(
   val remaining: Remaining,
   /** このアプリのきのうの状態 */
   val yesterday: DayState,
+  /** いま見続けている時間（ミリ秒。このアプリを見ていなければ 0） */
+  val sessionMs: Long = 0L,
 )
 
 /** 記録の読み方（Android に依存しない）。今日のひとつ・閉じた瞬間・週のふりかえりが読む */
@@ -110,6 +112,10 @@ object UsageReport {
     val d = day(log, todayIndex, pkg, now, serviceAlive)
     val all = day(log, todayIndex, null, now, serviceAlive)
     val lastLeft = log.days.values.mapNotNull { it[pkg]?.lastLeftAt }.maxOrNull()
+    val sessionMs = log.open?.takeIf { it.pkg == pkg }?.let { open ->
+      val end = if (serviceAlive) now else maxOf(open.startedAt, log.alive.lastOrNull()?.lastSeenAt ?: open.startedAt)
+      (end - open.startedAt).coerceAtLeast(0L)
+    } ?: 0L
     return TodayUsage(
       dayIndex = todayIndex,
       usedMs = d.usedMs,
@@ -120,6 +126,7 @@ object UsageReport {
       since = since(log, pkg, now, quiet, serviceAlive),
       remaining = remaining(now, quiet),
       yesterday = day(log, todayIndex - 1, pkg, now, serviceAlive).state,
+      sessionMs = sessionMs,
     )
   }
 

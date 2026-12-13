@@ -43,6 +43,7 @@ export function todayUsageOf(raw: unknown): NudgeTodayUsage | null {
     since: since && kind ? { ms: num(since.ms), from: num(since.from), kind } : null,
     remaining: { ms: num(remaining.ms), endsAt: str(remaining.endsAt) || '24:00' },
     yesterday: dayStateOf(t.yesterday),
+    ...(typeof t.sessionMs === 'number' && Number.isFinite(t.sessionMs) ? { sessionMs: t.sessionMs } : {}),
   };
 }
 

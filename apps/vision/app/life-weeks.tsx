@@ -71,7 +71,7 @@ export default function LifeWeeksScreen() {
         testID="life-weeks-sample">
         <T variant="small" color={colors.sub}>見本</T>
         <Emph text={`残り 約 ${formatCount(weeks)}週`} variant="body" color={colors.ink} style={{ fontSize: 17 }} testID="life-weeks-sample-text" />
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, width: DOTS_PER_ROW * 16 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, maxWidth: DOTS_PER_ROW * 16, width: '100%' }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           {dots.map((d, i) => (
             <View key={i} style={{
               width: 10, height: 10, borderRadius: 5,

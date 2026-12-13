@@ -1,7 +1,7 @@
 import { View } from 'react-native';
 import type { NudgeDayUsage } from '@/lib/nudgeBridge';
 import { dayStateSpeech, WEEKDAYS } from '@/lib/timeClose';
-import { colors, space } from '@/theme';
+import { colors, fonts, space } from '@/theme';
 import { DayRing } from './DayRing';
 import { T } from './Text';
 
@@ -18,7 +18,7 @@ export function WeekRings({ days, today, size = 30, testID }: { days: NudgeDayUs
           <View key={d.day || i} style={{ flex: 1, alignItems: 'center', gap: space.xs }} accessible
             accessibilityLabel={`${label}曜日${isToday ? '（今日）' : ''}。${dayStateSpeech(d)}`} testID={testID ? `${testID}-${i}` : undefined}>
             <DayRing state={d.state} count={d.closes} size={size} />
-            <T variant="small" color={isToday ? colors.ink : colors.sub} style={isToday ? { fontFamily: 'NotoSansJP_700Bold' } : undefined}>{label}</T>
+            <T variant="small" color={isToday ? colors.ink : colors.sub} style={isToday ? { fontFamily: fonts.sansBold } : undefined}>{label}</T>
           </View>
         );
       })}

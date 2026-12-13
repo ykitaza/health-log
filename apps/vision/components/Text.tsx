@@ -1,7 +1,7 @@
 import { ReactNode } from 'react';
 import { ScrollView, StyleProp, Text, TextProps, View, ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors, GUTTER, space, type } from '@/theme';
+import { colors, fonts, GUTTER, space, type } from '@/theme';
 
 export type TextVariant = keyof typeof type;
 
@@ -22,7 +22,7 @@ export function Emph({ text, variant = 'note', color = colors.sub, numColor = co
   const parts = text.split(/(\d[\d,]*(?:時間|分|回|週|日)(?:未満)?)/);
   return (
     <T variant={variant} color={color} testID={testID} style={[{ fontVariant: ['tabular-nums'] }, style]}>
-      {parts.map((p, i) => (i % 2 === 1 ? <Text key={i} style={{ fontFamily: 'NotoSansJP_700Bold', color: numColor }}>{p}</Text> : p))}
+      {parts.map((p, i) => (i % 2 === 1 ? <Text key={i} style={{ fontFamily: fonts.sansBold, color: numColor }}>{p}</Text> : p))}
     </T>
   );
 }

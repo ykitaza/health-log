@@ -200,7 +200,8 @@ test('週のふりかえり（W1）：1日の平均と先週との差、使っ�
   await expect(byTest(page, 'week-closes')).toHaveText('閉じた 8回');
   await expect(byTest(page, 'week-not-opened')).toHaveText('開かなかった日 1日');
   await expect(byTest(page, 'week-rings-3')).toHaveAttribute('aria-label', '木曜日。記録なし');
-  await expect(byTest(page, 'week-bar-2')).toHaveAttribute('aria-label', '約 1時間35分');
+  await expect(byTest(page, 'week-bar-2')).toHaveAttribute('aria-label', '水曜日。約 1時間35分');
+  await expect(byTest(page, 'week-bar-4')).toHaveAttribute('aria-label', '金曜日。開かなかった');
   await expect(byTest(page, 'week-row-YouTube-sub')).toHaveText('1日平均 約 55分 ・ 閉じた 8回');
 
   // アプリを切り替えると、そのアプリの週（アプリごとの行は「すべて」のときだけ）

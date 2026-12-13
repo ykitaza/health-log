@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import Animated, { Easing, FadeInUp, useAnimatedProps, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, FadeInDown, useAnimatedProps, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { Circle, Path } from 'react-native-svg';
 import type { NudgeDayState } from '@/lib/nudgeBridge';
 import { colors, fonts } from '@/theme';
@@ -50,7 +50,7 @@ export function DayRing({ state, count = 0, size = 30, draw = false, swap = fals
           : <Circle cx={size / 2} cy={size / 2} r={r} stroke={color} strokeWidth={sw} strokeDasharray={dash} fill="none" />}
       </Svg>
       {mark ? (
-        <Animated.View key={swap ? mark : 'mark'} entering={swap ? FadeInUp.duration(250) : undefined} style={[StyleSheet.absoluteFill, s.center]} pointerEvents="none">
+        <Animated.View key={swap ? mark : 'mark'} entering={swap ? FadeInDown.duration(250) : undefined} style={[StyleSheet.absoluteFill, s.center]} pointerEvents="none">
           <Text allowFontScaling={false} style={{
             fontFamily: closed ? fonts.sansBold : fonts.sansMedium, fontSize: Math.round(size * (closed ? 0.46 : 0.43)),
             lineHeight: Math.round(size * 0.62), color: closed ? colors.accent : colors.sub, fontVariant: ['tabular-nums'], textAlign: 'center',

@@ -50,11 +50,21 @@ describe('一歩への置き換え', () => {
 });
 
 describe('今日のひとつの大きな数（1つだけ）', () => {
-  test('きのう開かなかった（今日はじめて）がいちばん先', () => {
-    const u = usage({ yesterday: 'not_opened', opens: 1, usedMs: 10 * MIN });
+  test('きのう開かなかった（今日はじめて・開いた直後）がいちばん先', () => {
+    const u = usage({ yesterday: 'not_opened', opens: 1, usedMs: 5_000, sessionMs: 5_000 });
     expect(headlineOf(u)).toEqual({ kind: 'yesterday' });
     expect(headerLabel(headlineOf(u), u, 'YouTube')).toBe('今日はじめての YouTube');
     expect(headlineNote(headlineOf(u), u, null)).toBeNull();
+  });
+  test('見ている途中（20分ごと・開発版の1分ごと）は「きのうは開かなかった」「〜ぶり」を出さず使った時間にする', () => {
+    const from = jst('2026-12-10T13:20:00');
+    expect(headlineOf(usage({ yesterday: 'not_opened', opens: 1, usedMs: 20 * MIN, sessionMs: 20 * MIN }))).toEqual({ kind: 'used', ms: 20 * MIN });
+    expect(headlineOf(usage({ yesterday: 'not_opened', opens: 1, usedMs: MIN, sessionMs: MIN }))).toEqual({ kind: 'used', ms: MIN });
+    expect(headlineOf(usage({ opens: 2, usedMs: 20 * MIN, sessionMs: 20 * MIN, since: { ms: 120 * MIN, from, kind: 'left' } }))).toEqual({ kind: 'used', ms: 20 * MIN });
+    // 見ている途中でも1分未満なら今日の残り
+    expect(headlineOf(usage({ yesterday: 'not_opened', opens: 1, usedMs: 30_000, sessionMs: 30_000 })).kind).toBe('remaining');
+    // 古い APK（sessionMs がない）でも、今日1回目で5分以上使っていれば「きのうは開かなかった」にしない
+    expect(headlineOf(usage({ yesterday: 'not_opened', opens: 1, usedMs: 10 * MIN }))).toEqual({ kind: 'used', ms: 10 * MIN });
   });
   test('きのう開かなかったが今日2回目なら、ほかの形', () => {
     expect(headlineOf(usage({ yesterday: 'not_opened', opens: 2 })).kind).toBe('remaining');

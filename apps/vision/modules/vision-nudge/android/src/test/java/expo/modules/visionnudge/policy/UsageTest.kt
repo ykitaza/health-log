@@ -99,10 +99,22 @@ class UsageTest {
     log = UsageRecorder.onWatching(log, yt, at("2026-12-01T10:00:00"))
     log = UsageRecorder.touch(log, at("2026-12-01T10:05:00"))
     val now = at("2026-12-01T10:30:00")
-    assertEquals(30 * min, UsageReport.today(log, yt, now, null, serviceAlive = true).usedMs)
+    val live = UsageReport.today(log, yt, now, null, serviceAlive = true)
+    assertEquals(30 * min, live.usedMs)
+    assertEquals(30 * min, live.sessionMs)
+    // 開いた直後（5秒後）と20分後
+    assertEquals(5_000L, UsageReport.today(log, yt, at("2026-12-01T10:00:05"), null, serviceAlive = true).sessionMs)
+    assertEquals(20 * min, UsageReport.today(log, yt, at("2026-12-01T10:20:00"), null, serviceAlive = true).sessionMs)
     // サービスが止まっていれば、最後に動いていた時刻で切る
-    assertEquals(5 * min, UsageReport.today(log, yt, now, null, serviceAlive = false).usedMs)
-    assertEquals(0L, UsageReport.today(log, x, now, null, serviceAlive = true).usedMs)
+    val stopped = UsageReport.today(log, yt, now, null, serviceAlive = false)
+    assertEquals(5 * min, stopped.usedMs)
+    assertEquals(5 * min, stopped.sessionMs)
+    // 別のアプリを見ているとき・離れたあとは 0
+    val other = UsageReport.today(log, x, now, null, serviceAlive = true)
+    assertEquals(0L, other.usedMs)
+    assertEquals(0L, other.sessionMs)
+    val left = UsageRecorder.onWatching(log, null, at("2026-12-01T10:30:00"))
+    assertEquals(0L, UsageReport.today(left, yt, at("2026-12-01T10:35:00"), null, serviceAlive = true).sessionMs)
   }
 
   @Test

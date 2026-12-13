@@ -26,14 +26,17 @@ describe('nudgeUsage', () => {
     expect(todayUsageOf({
       day: '2026-12-10', usedMs: 72 * 60_000, opens: 2, closes: 1, closesAllApps: 3, lastLeftAt: 1_765_340_400_000,
       since: { ms: 252 * 60_000, from: 1_765_340_400_000, kind: 'left' }, remaining: { ms: 340 * 60_000, endsAt: '23:00' }, yesterday: 'not_opened',
+      sessionMs: 20 * 60_000,
     })).toEqual({
       day: '2026-12-10', usedMs: 72 * 60_000, opens: 2, closes: 1, closesAllApps: 3, lastLeftAt: 1_765_340_400_000,
       since: { ms: 252 * 60_000, from: 1_765_340_400_000, kind: 'left' }, remaining: { ms: 340 * 60_000, endsAt: '23:00' }, yesterday: 'not_opened',
+      sessionMs: 20 * 60_000,
     });
     const t = todayUsageOf({ day: '2026-12-10', since: { ms: 1, from: 0, kind: 'other' }, remaining: null, lastLeftAt: null })!;
     expect(t.since).toBeNull();
     expect(t.remaining).toEqual({ ms: 0, endsAt: '24:00' });
     expect(t.yesterday).toBe('no_record');
+    expect(t.sessionMs).toBeUndefined();
   });
 
   it('モジュールがない・古い APK・呼べないときは null', () => {

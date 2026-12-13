@@ -44,7 +44,9 @@ export function CloseMoment({ outcome, reduced, holdMs = CLOSE_HOLD_MS, onDone }
   }, []);
 
   const progress = useSharedValue(0);
-  useEffect(() => { progress.value = withTiming(1, { duration: holdMs, easing: Easing.linear }); }, [progress, holdMs]);
+  useEffect(() => {
+    if (!reduced) progress.value = withTiming(1, { duration: holdMs, easing: Easing.linear });
+  }, [progress, holdMs, reduced]);
   const line = useAnimatedStyle(() => ({ width: `${progress.value * 100}%` }));
 
   return (
@@ -60,10 +62,12 @@ export function CloseMoment({ outcome, reduced, holdMs = CLOSE_HOLD_MS, onDone }
         </View>
         <Emph text={t.week} style={{ marginTop: space.s }} testID="close-moment-week-text" />
         {t.legend && <View style={{ marginTop: space.s }}><RingLegend /></View>}
-        <View style={{ alignSelf: 'stretch', height: 2, backgroundColor: colors.line, marginTop: space.m }}>
-          <Animated.View style={[{ height: 2, backgroundColor: colors.ink }, line]} />
-        </View>
-        <T variant="small" color={colors.sub} style={{ marginTop: space.xs }}>ホームに戻ります</T>
+        {!reduced && (
+          <View style={{ alignSelf: 'stretch', height: 2, backgroundColor: colors.line, marginTop: space.m }}>
+            <Animated.View style={[{ height: 2, backgroundColor: colors.ink }, line]} />
+          </View>
+        )}
+        <T variant="small" color={colors.sub} style={{ marginTop: reduced ? space.m : space.xs }}>ホームに戻ります</T>
       </Pressable>
     </Animated.View>
   );

@@ -10,7 +10,7 @@ import { RingLegend, WeekRings } from '@/components/WeekRings';
 import { useData } from '@/hooks/data';
 import type { NudgeDayUsage, NudgeWeekUsage } from '@/lib/nudgeBridge';
 import { readWeekUsage } from '@/lib/nudgeUsage';
-import { approxDuration, dailyAverage, durationParts, notOpenedDays, todayKey, weekDiff, weekPeriod } from '@/lib/timeClose';
+import { approxDuration, dailyAverage, durationParts, notOpenedDays, todayKey, WEEKDAYS, weekDiff, weekPeriod } from '@/lib/timeClose';
 import { colors, fonts, space } from '@/theme';
 
 const CHART_H = 150;
@@ -117,20 +117,24 @@ function Bars({ days, today, avg }: { days: NudgeDayUsage[]; today: string; avg:
   const h = (ms: number) => Math.max(2, Math.round((ms / max) * CHART_H));
   return (
     <View style={{ height: CHART_H, flexDirection: 'row', paddingRight: 36 }} testID="week-bars">
-      {days.map((d, i) => (
-        <View key={d.day || i} style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-end' }} testID={`week-bar-${i}`}
-          accessible accessibilityLabel={d.state === 'no_record' ? '記録なし' : d.state === 'pending' ? 'まだ' : approxDuration(d.usedMs)}>
-          {d.state === 'no_record' ? (
-            <View style={{ width: 26, height: CHART_H, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.border, borderRadius: 3 }} />
-          ) : d.state === 'pending' ? (
-            <View style={{ width: 24, height: 2, backgroundColor: colors.line }} />
-          ) : d.usedMs >= 60_000 ? (
-            <View style={{ width: 26, height: h(d.usedMs), borderTopLeftRadius: 3, borderTopRightRadius: 3, backgroundColor: d.day === today ? colors.ink : colors.border }} />
-          ) : null}
-        </View>
-      ))}
+      {days.map((d, i) => {
+        const label = WEEKDAYS[d.weekday] ?? WEEKDAYS[i];
+        const value = d.state === 'no_record' ? '記録なし' : d.state === 'pending' ? 'まだ' : d.state === 'not_opened' ? '開かなかった' : approxDuration(d.usedMs);
+        return (
+          <View key={d.day || i} style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-end' }} testID={`week-bar-${i}`}
+            accessible accessibilityLabel={`${label}曜日。${value}`}>
+            {d.state === 'no_record' ? (
+              <View style={{ width: 26, height: CHART_H, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.border, borderRadius: 3 }} />
+            ) : d.state === 'pending' ? (
+              <View style={{ width: 24, height: 2, backgroundColor: colors.line }} />
+            ) : d.usedMs >= 60_000 ? (
+              <View style={{ width: 26, height: h(d.usedMs), borderTopLeftRadius: 3, borderTopRightRadius: 3, backgroundColor: d.day === today ? colors.ink : colors.border }} />
+            ) : null}
+          </View>
+        );
+      })}
       {avg != null && avg >= 60_000 && (
-        <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: h(avg), flexDirection: 'row', alignItems: 'center' }}>
+        <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: Math.max(0, h(avg) - 9), flexDirection: 'row', alignItems: 'center' }}>
           <View style={{ flex: 1, borderTopWidth: 1, borderStyle: 'dashed', borderColor: colors.sub }} />
           <T variant="small" color={colors.sub} style={{ width: 32, textAlign: 'right' }}>平均</T>
         </View>

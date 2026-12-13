@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { BackHandler, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, SlideInDown, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppIcon } from '@/components/AppIcon';
@@ -52,8 +52,18 @@ export function TodayOne({ aspiration, step, app, time, closeHoldMs, actions }: 
   const reduced = useReducedMotion();
   const [done, setDone] = useState(false);
   const [closed, setClosed] = useState<CloseOutcome | null>(null);
+  const closing = useRef(false);
   const withTarget = hasTarget(step);
   const goHome = actions.goHome ?? actions.close;
+
+  useEffect(() => {
+    if (!closed) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      goHome();
+      return true;
+    });
+    return () => sub.remove();
+  }, [closed, goHome]);
 
   const openStep = async () => {
     if (withTarget) {
@@ -63,6 +73,8 @@ export function TodayOne({ aspiration, step, app, time, closeHoldMs, actions }: 
   };
 
   const closeNow = () => {
+    if (closing.current) return;
+    closing.current = true;
     actions.haptic?.();
     const outcome = actions.recordClose?.() ?? null;
     if (outcome) setClosed(outcome);
@@ -79,64 +91,66 @@ export function TodayOne({ aspiration, step, app, time, closeHoldMs, actions }: 
       <Animated.View entering={reduced ? FadeIn.duration(motion.reducedFade) : SlideInDown.duration(motion.duration)}
         style={[s.sheet, { paddingBottom: space.s + insets.bottom }]} testID="today-one-sheet">
         <View style={s.handle} />
-        {closed ? (
-          <CloseMoment outcome={closed} reduced={reduced} holdMs={closeHoldMs} onDone={goHome} />
-        ) : (
-          <View testID="today-one-content">
-            {time && app && (
-              <>
-                <TimeBlock time={time} app={app} step={step} />
-                <View style={s.rule} />
-              </>
-            )}
+        <ScrollView bounces={false} showsVerticalScrollIndicator={false}>
+          {closed ? (
+            <CloseMoment outcome={closed} reduced={reduced} holdMs={closeHoldMs} onDone={goHome} />
+          ) : (
+            <View testID="today-one-content">
+              {time && app && (
+                <>
+                  <TimeBlock time={time} app={app} step={step} />
+                  <View style={s.rule} />
+                </>
+              )}
 
-            {/* 場面（写真と文）の行そのものを押すと場面の詳細へ（v6。「この場面を見る」のボタンは置かない） */}
-            <Pressable accessibilityRole="button" accessibilityLabel={`この場面を見る。${aspiration.text}`} onPress={actions.showScene}
-              style={({ pressed }) => [s.scene, pressed && { opacity: 0.7 }]} testID="today-one-scene">
-              <Print size="S" photo={aspiration.photoUri ? { uri: aspiration.photoUri } : null} name={aspiration.shortName || aspiration.text}
-                category={aspiration.category} sealed={aspiration.realized} style={s.print} />
-              <View style={{ flex: 1, gap: 2 }}>
-                <T variant="small" color={colors.sub}>今日のひとつ</T>
-                <T variant="hand" numberOfLines={2} style={{ fontSize: 16, lineHeight: 23, letterSpacing: 0 }} testID="today-one-text">{aspiration.text}</T>
-              </View>
-              <Icon name="chevronRight" size={20} color={colors.sub} />
-            </Pressable>
-
-            {step && withTarget && (
-              <Pressable accessibilityRole="button" accessibilityLabel={`代わりに、${step.text}（${targetText(step) ?? ''}を開く）`} onPress={openStep}
-                style={({ pressed }) => [s.stepButton, pressed && { opacity: 0.7 }]} testID="today-one-step">
-                <T variant="small" color={colors.sub}>代わりに</T>
-                <T variant="hand" numberOfLines={1} style={{ flex: 1, letterSpacing: 0 }} testID="today-one-step-label">{step.text}</T>
-                {step.targetPackage ? <AppIcon packageName={step.targetPackage} label={appLabel(step.targetPackage)} size={18} /> : null}
-                <Icon name="external" size={18} color={colors.ink} />
-              </Pressable>
-            )}
-
-            {step && !withTarget && (
-              <View style={{ marginTop: space.s, gap: 0 }}>
-                <T variant="small" color={colors.sub} numberOfLines={1} testID="today-one-practice">{step.practiceText ? `${step.practiceText}の一歩` : '小さな一歩'}</T>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.m }}>
-                  <T variant="hand" numberOfLines={2} style={{ flex: 1, letterSpacing: 0 }} testID="today-one-step-text">{step.text}</T>
-                  {done ? (
-                    <T variant="note" color={colors.sub} testID="today-one-done">やった</T>
-                  ) : (
-                    <Pressable accessibilityRole="button" accessibilityLabel="やった" hitSlop={DONE_SLOP} testID="today-one-do"
-                      onPress={async () => { await actions.done(); setDone(true); }}>
-                      <T variant="note" color={colors.sub}>やった</T>
-                    </Pressable>
-                  )}
+              {/* 場面（写真と文）の行そのものを押すと場面の詳細へ（v6。「この場面を見る」のボタンは置かない） */}
+              <Pressable accessibilityRole="button" accessibilityLabel={`この場面を見る。${aspiration.text}`} onPress={actions.showScene}
+                style={({ pressed }) => [s.scene, pressed && { opacity: 0.7 }]} testID="today-one-scene">
+                <Print size="S" photo={aspiration.photoUri ? { uri: aspiration.photoUri } : null} name={aspiration.shortName || aspiration.text}
+                  category={aspiration.category} sealed={aspiration.realized} style={s.print} />
+                <View style={{ flex: 1, gap: 2 }}>
+                  <T variant="small" color={colors.sub}>今日のひとつ</T>
+                  <T variant="hand" numberOfLines={2} style={{ fontSize: 16, lineHeight: 23, letterSpacing: 0 }} testID="today-one-text">{aspiration.text}</T>
                 </View>
-              </View>
-            )}
+                <Icon name="chevronRight" size={20} color={colors.sub} />
+              </Pressable>
 
-            {/* 下の行：左に「このまま見る」（文字だけ・数えない）、右に「閉じる」（緑の主ボタン・ホームへ・数える） */}
-            <View style={s.actions}>
-              <Button label="このまま見る" variant="text" onPress={actions.close} testID="today-one-close" />
-              <Button label="閉じる" variant="accent" icon="home" accessibilityLabel="閉じてホームへ" onPress={closeNow} style={{ flex: 1 }}
-                testID="today-one-home" />
+              {step && withTarget && (
+                <Pressable accessibilityRole="button" accessibilityLabel={`代わりに、${step.text}（${targetText(step) ?? ''}を開く）`} onPress={openStep}
+                  style={({ pressed }) => [s.stepButton, pressed && { opacity: 0.7 }]} testID="today-one-step">
+                  <T variant="small" color={colors.sub}>代わりに</T>
+                  <T variant="hand" numberOfLines={1} style={{ flex: 1, letterSpacing: 0 }} testID="today-one-step-label">{step.text}</T>
+                  {step.targetPackage ? <AppIcon packageName={step.targetPackage} label={appLabel(step.targetPackage)} size={18} /> : null}
+                  <Icon name="external" size={18} color={colors.ink} />
+                </Pressable>
+              )}
+
+              {step && !withTarget && (
+                <View style={{ marginTop: space.s, gap: 0 }}>
+                  <T variant="small" color={colors.sub} numberOfLines={1} testID="today-one-practice">{step.practiceText ? `${step.practiceText}の一歩` : '小さな一歩'}</T>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.m }}>
+                    <T variant="hand" numberOfLines={2} style={{ flex: 1, letterSpacing: 0 }} testID="today-one-step-text">{step.text}</T>
+                    {done ? (
+                      <T variant="note" color={colors.sub} testID="today-one-done">やった</T>
+                    ) : (
+                      <Pressable accessibilityRole="button" accessibilityLabel="やった" hitSlop={DONE_SLOP} testID="today-one-do"
+                        onPress={async () => { await actions.done(); setDone(true); }}>
+                        <T variant="note" color={colors.sub}>やった</T>
+                      </Pressable>
+                    )}
+                  </View>
+                </View>
+              )}
+
+              {/* 下の行：左に「このまま見る」（文字だけ・数えない）、右に「閉じる」（緑の主ボタン・ホームへ・数える） */}
+              <View style={s.actions}>
+                <Button label="このまま見る" variant="text" onPress={actions.close} testID="today-one-close" />
+                <Button label="閉じる" variant="accent" icon="home" accessibilityLabel="閉じてホームへ" onPress={closeNow} style={{ flex: 1 }}
+                  testID="today-one-home" />
+              </View>
             </View>
-          </View>
-        )}
+          )}
+        </ScrollView>
       </Animated.View>
     </View>
   );
