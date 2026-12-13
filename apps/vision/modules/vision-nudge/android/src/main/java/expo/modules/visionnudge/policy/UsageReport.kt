@@ -69,9 +69,14 @@ object UsageReport {
 
   /**
    * 日 D を「開かなかった」と言えるか：1つの生存の記録が D の午前4時から D+1 の午前4時までを途切れずに覆う
-   * （D の間に onServiceConnected が起きていない）。日の途中で止まっていた時間があれば言わない
+   * （D の間に onServiceConnected が起きていない）。日の途中で止まっていた時間があれば言わない。
+   * serviceAlive が true なら、最後の生存の記録は now まで続いているとみなす
    */
-  fun covered(log: UsageLog, from: Long, to: Long): Boolean = log.alive.any { it.startedAt <= from && it.lastSeenAt >= to }
+  fun covered(log: UsageLog, from: Long, to: Long, now: Long = 0L, serviceAlive: Boolean = false): Boolean =
+    log.alive.withIndex().any { (i, span) ->
+      val end = if (serviceAlive && i == log.alive.lastIndex) maxOf(span.lastSeenAt, now) else span.lastSeenAt
+      span.startedAt <= from && end >= to
+    }
 
   /**
    * 1日の記録。pkg が null なら登録アプリをまたいだ合計。
@@ -88,7 +93,7 @@ object UsageReport {
       closes > 0 -> DayState.CLOSED
       opens > 0 || used > 0 -> DayState.OPENED
       dayIndex == today -> DayState.PENDING
-      covered(log, DayClock.startOf(dayIndex), DayClock.startOf(dayIndex + 1)) -> DayState.NOT_OPENED
+      covered(log, DayClock.startOf(dayIndex), DayClock.startOf(dayIndex + 1), now, serviceAlive) -> DayState.NOT_OPENED
       else -> DayState.NO_RECORD
     }
     return DayUsage(dayIndex, state, opens, closes, used)
@@ -112,7 +117,7 @@ object UsageReport {
       closes = d.closes,
       closesAllApps = all.closes,
       lastLeftAt = lastLeft,
-      since = since(log, pkg, now, quiet),
+      since = since(log, pkg, now, quiet, serviceAlive),
       remaining = remaining(now, quiet),
       yesterday = day(log, todayIndex - 1, pkg, now, serviceAlive).state,
     )
@@ -122,9 +127,9 @@ object UsageReport {
    * 〜ぶり：起点 = max(このアプリから最後に離れた時刻, 今日の出さない時間の終わり（なければ今日の午前4時))。
    * 測るのは、起点から このアプリに入った時刻（見ていなければ今）まで。
    * 寝ている時間で毎朝「9時間ぶり」と膨らまないよう、出さない時間の終わりと比べる。
-   * 30分未満、または起点から今までに見守りが止まっていたことがある（今の生存の記録が起点より後に始まった）ときは null
+   * 30分未満、または起点から基準時刻（入った時刻・見ていなければ今）までに見守りが止まっていたことがあるときは null
    */
-  fun since(log: UsageLog, pkg: String, now: Long, quiet: QuietHours?): Since? {
+  fun since(log: UsageLog, pkg: String, now: Long, quiet: QuietHours?, serviceAlive: Boolean): Since? {
     val ref = log.open?.takeIf { it.pkg == pkg }?.startedAt ?: now
     val base = if (quiet != null && quiet.startMinute != quiet.endMinute) latestAtMinute(ref, quiet.endMinute) else DayClock.startOf(DayClock.dayIndex(ref))
     val baseKind = if (quiet != null && quiet.startMinute != quiet.endMinute) SinceKind.QUIET_END else SinceKind.DAY_START
@@ -133,7 +138,8 @@ object UsageReport {
     val ms = ref - from
     if (ms < SINCE_MIN_MS) return null
     val span = log.alive.lastOrNull() ?: return null
-    if (span.startedAt > from) return null
+    val spanEnd = if (serviceAlive) maxOf(span.lastSeenAt, now) else span.lastSeenAt
+    if (span.startedAt > from || spanEnd < ref) return null
     return Since(ms, from, kind)
   }
 

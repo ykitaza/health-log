@@ -96,18 +96,15 @@ class NudgeStore(context: Context) {
 
   /**
    * 記録を変えて保存する（読み・変え・書くを1つの鍵の中で）。変えた後のものを返す。
-   * 生存の記録を進めただけ（touch）のときは、TOUCH_SAVE_MS ごとにしか書かない
+   * 生存の記録を進めただけ（touch）のときは、TOUCH_SAVE_MS ごとにしか書かない（forceSave が true なら未保存があれば必ず書く）
    */
-  fun updateUsage(f: (UsageLog) -> UsageLog): UsageLog = synchronized(USAGE_LOCK) {
+  fun updateUsage(forceSave: Boolean = false, f: (UsageLog) -> UsageLog): UsageLog = synchronized(USAGE_LOCK) {
     val before = loadUsage()
     val after = f(before)
-    if (after != before) {
-      cachedUsage = after
-      val onlyTouched = after.days == before.days && after.open == before.open && after.alive.size == before.alive.size
-      if (!onlyTouched || UsageRecorder.touchWorthSaving(savedUsage ?: before, after)) {
-        prefs.edit().putString(KEY_USAGE, usageJson(after)).apply()
-        savedUsage = after
-      }
+    if (after != before) cachedUsage = after
+    if (shouldSaveUsage(before, after, savedUsage, forceSave)) {
+      prefs.edit().putString(KEY_USAGE, usageJson(after)).apply()
+      savedUsage = after
     }
     after
   }
@@ -280,13 +277,25 @@ class NudgeStore(context: Context) {
           }.toMap()
         }
       }
-      val open = obj.optJSONObject("open")?.let { o -> OpenWatch(o.getString("pkg"), o.getLong("at")) }
+      val open = obj.optJSONObject("open")?.let { o ->
+        if (o.isNull("pkg") || o.isNull("at")) return@let null
+        runCatching { OpenWatch(o.getString("pkg"), o.getLong("at")) }.getOrNull()
+      }
       val aliveJson = obj.optJSONArray("alive") ?: JSONArray()
       val alive = (0 until aliveJson.length()).mapNotNull { i ->
         val a = aliveJson.optJSONArray(i) ?: return@mapNotNull null
-        AliveSpan(a.getLong(0), a.getLong(1))
+        if (a.length() < 2) return@mapNotNull null
+        runCatching { AliveSpan(a.getLong(0), a.getLong(1)) }.getOrNull()
       }
       return UsageLog(days, open, alive)
+    }
+
+    /** 記録を SharedPreferences に書くべきか（touch だけのときは TOUCH_SAVE_MS ごと。forceSave なら未保存があれば必ず書く） */
+    internal fun shouldSaveUsage(before: UsageLog, after: UsageLog, saved: UsageLog?, forceSave: Boolean): Boolean {
+      if (forceSave) return after != saved
+      if (after == before) return false
+      val onlyTouched = after.days == before.days && after.open == before.open && after.alive.size == before.alive.size
+      return !onlyTouched || UsageRecorder.touchWorthSaving(saved ?: before, after)
     }
 
     private fun JSONObject.optNullableString(key: String): String? = if (isNull(key)) null else optString(key)

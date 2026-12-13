@@ -149,11 +149,13 @@ class UsageTest {
     log = UsageRecorder.touch(log, now)
     assertEquals(DayState.NO_RECORD, UsageReport.day(log, d, null, now, true).state)
     assertEquals(DayState.NOT_OPENED, UsageReport.day(log, d + 1, null, now, true).state)
-    // 次の日の 4:00 より後に動いた印がない → まだ決まらないので記録なし
+    // 次の日の 4:00 より後に動いた印がない：止まっていれば記録なし、つながっていれば now まで続いているので開かなかった
     var log2 = UsageRecorder.onConnected(UsageLog(), at("2026-12-07T03:00:00"))
     log2 = UsageRecorder.touch(log2, at("2026-12-09T03:59:00"))
     assertEquals(DayState.NO_RECORD, UsageReport.day(log2, d, null, now, false).state)
-    assertFalse(UsageReport.covered(log2, DayClock.startOf(d), DayClock.startOf(d + 1)))
+    assertFalse(UsageReport.covered(log2, DayClock.startOf(d), DayClock.startOf(d + 1), now, false))
+    assertEquals(DayState.NOT_OPENED, UsageReport.day(log2, d, null, now, true).state)
+    assertTrue(UsageReport.covered(log2, DayClock.startOf(d), DayClock.startOf(d + 1), now, true))
     log2 = UsageRecorder.touch(log2, at("2026-12-09T04:00:00"))
     assertTrue(UsageReport.covered(log2, DayClock.startOf(d), DayClock.startOf(d + 1)))
   }
@@ -165,40 +167,45 @@ class UsageTest {
     log = UsageRecorder.onWatching(log, null, at("2026-11-30T22:00:00"))
     // 今日はじめて 9:41 に開いた：起点は出さない時間の終わり（7:00）。きのう 22:00 に離れたが、寝ている時間は数えない
     log = UsageRecorder.onWatching(log, yt, at("2026-12-01T09:41:00"))
-    var s = UsageReport.since(log, yt, at("2026-12-01T09:41:05"), quiet)!!
+    var s = UsageReport.since(log, yt, at("2026-12-01T09:41:05"), quiet, true)!!
     assertEquals(SinceKind.QUIET_END, s.kind)
     assertEquals(at("2026-12-01T07:00:00"), s.from)
     assertEquals(161 * min, s.ms)
     // 13:20 に離れ、17:32 に開いた：起点は離れた時刻
     log = UsageRecorder.onWatching(log, null, at("2026-12-01T13:20:00"))
     log = UsageRecorder.onWatching(log, yt, at("2026-12-01T17:32:00"))
-    s = UsageReport.since(log, yt, at("2026-12-01T17:40:00"), quiet)!!
+    s = UsageReport.since(log, yt, at("2026-12-01T17:40:00"), quiet, true)!!
     assertEquals(SinceKind.LEFT, s.kind)
     assertEquals(at("2026-12-01T13:20:00"), s.from)
     assertEquals(252 * min, s.ms)
     // 30分未満は出さない
     log = UsageRecorder.onWatching(log, null, at("2026-12-01T17:50:00"))
     log = UsageRecorder.onWatching(log, yt, at("2026-12-01T18:15:00"))
-    assertNull(UsageReport.since(log, yt, at("2026-12-01T18:16:00"), quiet))
+    assertNull(UsageReport.since(log, yt, at("2026-12-01T18:16:00"), quiet, true))
     // 見ていないときは今まで
     log = UsageRecorder.onWatching(log, null, at("2026-12-01T18:20:00"))
-    assertEquals(40 * min, UsageReport.since(log, yt, at("2026-12-01T19:00:00"), quiet)!!.ms)
+    assertEquals(40 * min, UsageReport.since(log, yt, at("2026-12-01T19:00:00"), quiet, true)!!.ms)
+    // サービスが止まっていて最後の生存時刻が今より前なら出さない
+    assertNull(UsageReport.since(log, yt, at("2026-12-01T19:00:00"), quiet, false))
+    assertNull(UsageReport.today(log, yt, at("2026-12-01T19:00:00"), quiet, false).since)
   }
 
   @Test
   fun sinceWithoutQuietStartsAtFourAmAndNeedsTheServiceAllAlong() {
     var log = connected()
     log = UsageRecorder.onWatching(log, yt, at("2026-12-01T06:00:00"))
-    val s = UsageReport.since(log, yt, at("2026-12-01T06:00:10"), null)!!
+    val s = UsageReport.since(log, yt, at("2026-12-01T06:00:10"), null, true)!!
     assertEquals(SinceKind.DAY_START, s.kind)
     assertEquals(at("2026-12-01T04:00:00"), s.from)
+    // 見ていて、入った時刻（6:00）までは見守りが動いていれば、サービスが止まったあとでも出せる
+    assertEquals(120 * min, UsageReport.since(log, yt, at("2026-12-01T06:10:00"), null, false)!!.ms)
     // 起点（13:20）のあとにつながり直した → 止まっていたかもしれないので出さない
     var log2 = connected()
     log2 = UsageRecorder.onWatching(log2, yt, at("2026-12-01T13:00:00"))
     log2 = UsageRecorder.onWatching(log2, null, at("2026-12-01T13:20:00"))
     log2 = UsageRecorder.onConnected(log2, at("2026-12-01T15:00:00"))
     log2 = UsageRecorder.onWatching(log2, yt, at("2026-12-01T17:00:00"))
-    assertNull(UsageReport.since(log2, yt, at("2026-12-01T17:00:00"), null))
+    assertNull(UsageReport.since(log2, yt, at("2026-12-01T17:00:00"), null, true))
   }
 
   @Test

@@ -6,8 +6,10 @@ import expo.modules.visionnudge.policy.DayClock
 import expo.modules.visionnudge.policy.NudgeMode
 import expo.modules.visionnudge.policy.OpenWatch
 import expo.modules.visionnudge.policy.UsageLog
+import expo.modules.visionnudge.policy.UsageRecorder
 import expo.modules.visionnudge.policy.TodayPicker
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -79,6 +81,32 @@ class NudgeStoreParseTest {
     assertEquals(UsageLog(), NudgeStore.parseUsage("{}"))
     // 読めない日は飛ばす
     assertTrue(NudgeStore.parseUsage("""{"days":{"bad":{"a":{"o":1}}},"open":null,"alive":[]}""").days.isEmpty())
+    // open や alive の1件が壊れていても、他の日と正常な alive は残す
+    val partial = NudgeStore.parseUsage(
+      """{"days":{"2026-12-01":{"com.google.android.youtube":{"o":2,"c":1,"u":120000,"l":1000}}},
+          "open":{"pkg":"com.google.android.youtube","at":"bad"},
+          "alive":[[100],[100,"bad"],"oops",[null,200],[1000,2000]]}""",
+    )
+    assertEquals(1, partial.days.size)
+    assertEquals(AppDay(2, 1, 120_000L, 1000L), partial.days[DayClock.dayIndexOf("2026-12-01")!!]!!["com.google.android.youtube"])
+    assertNull(partial.open)
+    assertEquals(listOf(AliveSpan(1000L, 2000L)), partial.alive)
+    // open の pkg が null でも days を消さない
+    val nullPkg = NudgeStore.parseUsage("""{"days":{"2026-12-01":{"a":{"o":1}}},"open":{"pkg":null,"at":1000},"alive":[]}""")
+    assertEquals(1, nullPkg.days.size)
+    assertNull(nullPkg.open)
+  }
+
+  @Test
+  fun shouldSaveUsageRespectsForceSave() {
+    val initial = UsageRecorder.onConnected(UsageLog(), 1_000_000L)
+    val touched = UsageRecorder.touch(initial, 1_030_000L) // 30秒後（60秒未満）
+    assertFalse(NudgeStore.shouldSaveUsage(initial, touched, initial, forceSave = false))
+    assertTrue(NudgeStore.shouldSaveUsage(initial, touched, initial, forceSave = true))
+    // 未保存の touch のあと、同じ時刻で onShutdown（after == before だが saved != after）でも forceSave なら保存する
+    val shutdownSameMs = UsageRecorder.onShutdown(touched, 1_030_000L)
+    assertTrue(NudgeStore.shouldSaveUsage(touched, shutdownSameMs, initial, forceSave = true))
+    assertFalse(NudgeStore.shouldSaveUsage(touched, shutdownSameMs, shutdownSameMs, forceSave = true))
   }
 
   @Test

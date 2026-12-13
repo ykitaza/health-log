@@ -330,7 +330,7 @@ class VisionNudgeModule : Module() {
     val log = if (packageName.isNullOrBlank()) {
       store.usage()
     } else {
-      store.updateUsage { UsageRecorder.onClose(it, packageName, now) }.also { NudgeAccessibilityService.onClosed() }
+      store.updateUsage { UsageRecorder.onClose(it, packageName, now) }.also { NudgeAccessibilityService.onClosed(packageName) }
     }
     val alive = serviceAlive()
     val week = UsageReport.week(log, null, now, alive)
