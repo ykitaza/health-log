@@ -100,7 +100,7 @@ class NudgeAccessibilityService : AccessibilityService() {
 
   private fun shutdown() {
     if (instance === this) instance = null
-    if (::store.isInitialized) store.updateUsage { UsageRecorder.onShutdown(it, System.currentTimeMillis()) }
+    if (::store.isInitialized) store.updateUsage(forceSave = true) { UsageRecorder.onShutdown(it, System.currentTimeMillis()) }
     handler.removeCallbacks(timer)
     timerPackage = null
     if (screenOffRegistered) {
@@ -244,11 +244,15 @@ class NudgeAccessibilityService : AccessibilityService() {
 
     /**
      * 今日のひとつの「閉じる」・一歩の開く先を開いた（VisionNudgeModule.recordClose）。見ていたアプリを離れたことにする
-     * （使った時間を切り、20分のタイマーを消す。戻ってきたら入り直し）
+     * （使った時間を切り、20分のタイマーを消す。戻ってきたら入り直し）。すでに別の登録アプリへ移っていれば消さない
      */
-    fun onClosed() {
+    fun onClosed(packageName: String) {
       val service = instance ?: return
-      service.handler.post { service.apply(NudgePolicy.onClosed(service.state), null) }
+      service.handler.post {
+        if (service.state.watchingPackage == packageName) {
+          service.apply(NudgePolicy.onClosed(service.state), null)
+        }
+      }
     }
 
     /** つながっていれば、メモリーの今日の記録（最後に出した日・見ていた状態）も消す。端末の記録は NudgeStore.clearToday */
