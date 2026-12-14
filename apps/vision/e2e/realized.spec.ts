@@ -126,6 +126,7 @@ test('叶った瞬間を押すと、直す（日付・一言・写真）と消�
   const chooser = page.waitForEvent('filechooser');
   await byTest(page, 'realize-photo-add').click();
   await (await chooser).setFiles(PHOTO);
+  await expect(byTest(page, 'realize-photo')).toBeVisible();
   await byTest(page, 'realize-save').click();
   await byTest(page, 'seal-pressed').click();
 
