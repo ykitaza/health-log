@@ -7,6 +7,7 @@ import { Button } from '@/components/Button';
 import { Icon } from '@/components/Icon';
 import { Print } from '@/components/Print';
 import { T } from '@/components/Text';
+import type { NudgeCloseResult } from '@/lib/nudgeBridge';
 import { hasTarget, TodayOneProps } from '@/lib/todayOne';
 import { DONE_SLOP } from '@/components/StepRow';
 import { appLabel, targetText } from '@/lib/steps';
