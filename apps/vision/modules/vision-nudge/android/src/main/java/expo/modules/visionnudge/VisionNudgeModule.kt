@@ -196,6 +196,19 @@ class VisionNudgeModule : Module() {
         throw InvalidInputException("setConfig", e)
       }
       NudgeAccessibilityService.refresh()
+      NudgeNotifier.scheduleNext(context, store)
+    }
+
+    /** 通知の設定（朝の通知・月曜の先週のまとめ）を保存し、次の朝の予約を置き直す */
+    AsyncFunction("setNotificationPrefs") { morningNotOpened: Boolean, mondaySummary: Boolean ->
+      store.saveNotificationPrefs(morningNotOpened, mondaySummary)
+      NudgeAccessibilityService.refresh()
+      NudgeNotifier.scheduleNext(context, store)
+    }
+
+    /** 通知の許可があるか（Android 13 以降の POST_NOTIFICATIONS と、端末の通知設定） */
+    AsyncFunction("getNotificationPermission") {
+      NudgeNotifier.hasPermission(context)
     }
 
     /**

@@ -180,6 +180,17 @@ test('設定（E）：使った時間を出す・人生の残りの週（E4）�
   await toggle.click();
   // 保存して読み直したら、トグルがオフになる
   await expect(toggle).not.toBeChecked();
+
+  // 通知の2つのトグル（既定は朝の通知オン・月曜のまとめオフ）
+  const morningToggle = page.getByRole('switch', { name: '開かなかった日を朝に知らせる' });
+  const mondayToggle = page.getByRole('switch', { name: '月曜に先週のまとめ' });
+  await expect(morningToggle).toBeChecked();
+  await expect(mondayToggle).not.toBeChecked();
+  await morningToggle.click();
+  await expect(morningToggle).not.toBeChecked();
+  await mondayToggle.click();
+  await expect(mondayToggle).toBeChecked();
+
   await page.goto('/dev/today-one');
   await expect(byTest(page, 'today-one-text')).toBeVisible();
   await expect(byTest(page, 'today-one-time')).toHaveCount(0);

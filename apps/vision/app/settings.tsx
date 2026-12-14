@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { AppState, Pressable, Switch, TextInput, View } from 'react-native';
+import { AppState, PermissionsAndroid, Platform, Pressable, Switch, TextInput, View } from 'react-native';
 import { BottomSheet } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
 import { ChatAppSheet, CONNECTOR_NOTE } from '@/components/claude/ChatAppSheet';
@@ -66,8 +66,23 @@ export default function SettingsScreen() {
   const { diagnostics, refresh: refreshDiagnostics } = useNudgeDiagnostics(sheet === null);
   const [trying, setTrying] = useState(false);
   const [tryNotice, setTryNotice] = useState<string | null>(null);
+  const [notifyNotice, setNotifyNotice] = useState<string | null>(null);
   const chatApp = useChatApp();
   const [chatAppSheet, setChatAppSheet] = useState(false);
+
+  const toggleNotify = async (kind: 'morning' | 'monday', on: boolean) => {
+    const current = timeSettings?.notify ?? { morning: true, monday: false };
+    const next = kind === 'morning' ? { ...current, morning: on } : { ...current, monday: on };
+    if (kind === 'morning') await repos.local.setNotifyMorning(on);
+    else await repos.local.setNotifyMonday(on);
+    void VisionNudge?.setNotificationPrefs?.(next.morning, next.monday).catch(() => {});
+    if (on) {
+      const granted = await requestNotificationPermission();
+      setNotifyNotice(granted ? null : '通知が許可されていないため届きません。端末の設定から許可できます');
+    } else {
+      setNotifyNotice(null);
+    }
+  };
 
   const tryNow = async () => {
     setTrying(true);
@@ -123,7 +138,7 @@ export default function SettingsScreen() {
             testID="nudge-restart" />
         </View>
       )}
-      {/* 時間と閉じる（Figma v8 の E。#36）。通知の2つ（朝の通知・月曜のまとめ）は通知を作るときに足す */}
+      {/* 時間と閉じる（Figma v8 の E。#36） */}
       <SectionTitle title="時間と閉じる" />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.l, minHeight: 64, borderBottomWidth: 1, borderBottomColor: colors.line }}>
         <View style={{ flex: 1, gap: 2 }}>
@@ -133,6 +148,25 @@ export default function SettingsScreen() {
         <Switch accessibilityLabel="使った時間を出す" value={timeSettings?.showUsed ?? true} onValueChange={(on) => { void repos.local.setShowUsed(on); }}
           trackColor={{ false: colors.line, true: colors.ink }} thumbColor={colors.surface} ios_backgroundColor={colors.line} testID="show-used-toggle" />
       </View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.l, minHeight: 64, borderBottomWidth: 1, borderBottomColor: colors.line }}>
+        <View style={{ flex: 1, gap: 2 }}>
+          <T variant="body">開かなかった日を朝に知らせる</T>
+          <T variant="note" color={colors.sub}>きのう開かなかった登録アプリがあった朝だけ、音なしで</T>
+        </View>
+        <Switch accessibilityLabel="開かなかった日を朝に知らせる" value={timeSettings?.notify.morning ?? true}
+          onValueChange={(on) => { void toggleNotify('morning', on); }}
+          trackColor={{ false: colors.line, true: colors.ink }} thumbColor={colors.surface} ios_backgroundColor={colors.line} testID="notify-morning-toggle" />
+      </View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.l, minHeight: 64, borderBottomWidth: 1, borderBottomColor: colors.line }}>
+        <View style={{ flex: 1, gap: 2 }}>
+          <T variant="body">月曜に先週のまとめ</T>
+          <T variant="note" color={colors.sub}>先週の平均と閉じた回数を月曜の朝に</T>
+        </View>
+        <Switch accessibilityLabel="月曜に先週のまとめ" value={timeSettings?.notify.monday ?? false}
+          onValueChange={(on) => { void toggleNotify('monday', on); }}
+          trackColor={{ false: colors.line, true: colors.ink }} thumbColor={colors.surface} ios_backgroundColor={colors.line} testID="notify-monday-toggle" />
+      </View>
+      {notifyNotice && <T variant="note" color={colors.sub} style={{ marginTop: space.s }} testID="notify-permission-note">{notifyNotice}</T>}
       <Row title="人生の残りを週で出す" value={lifeWeeks != null ? `約 ${formatCount(lifeWeeks)}週` : 'オフ'} onPress={() => router.push('/life-weeks')}
         testID="open-life-weeks" valueTestID="life-weeks-value" />
       <Row title="週のふりかえり" sub="使った時間・閉じた回数・開かなかった日" onPress={() => router.push('/week')} testID="open-week" />
@@ -256,6 +290,17 @@ function useNudgeDiagnostics(active: boolean) {
 function permissionSummary(s: NudgeStatus | null): string {
   if (!s) return '';
   return s.accessibility && s.overlay ? 'そろっています' : 'まだ';
+}
+
+/** Android 13 以降の通知の許可（POST_NOTIFICATIONS）を聞く。Android 12 以下や web ではそのまま true */
+async function requestNotificationPermission(): Promise<boolean> {
+  if (Platform.OS !== 'android' || Number(Platform.Version) < 33) return true;
+  try {
+    const res = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS);
+    return res === PermissionsAndroid.RESULTS.GRANTED;
+  } catch {
+    return false;
+  }
 }
 
 /** 出さない時間（始まりと終わり。日をまたいでよい） */
