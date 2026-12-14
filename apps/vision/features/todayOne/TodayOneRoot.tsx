@@ -9,6 +9,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { createRepositories, DB_NAME } from '@/db';
 import { dayOf } from '@/lib/date';
 import { VisionNudge } from '@/lib/nudgeBridge';
+import { closeToHome, countStepAsClose } from '@/lib/nudgeUsage';
 import { openTarget } from '@/lib/steps';
 import type { TodayOneProps } from '@/lib/todayOne';
 import { TodayOne, TodayOneActions } from './TodayOne';
@@ -25,7 +26,14 @@ export function TodayOneRoot(props: TodayOneProps) {
   const [loaded] = useFonts({ NotoSansJP_400Regular, NotoSansJP_500Medium, KleeOne_400Regular, ShipporiMinchoB1_800ExtraBold });
   const close = () => VisionNudge?.closeTodayOne?.();
   const actions: TodayOneActions = {
-    openStep: async () => (props.step ? openTarget(props.step) : false),
+    // 一歩の開く先を開いたら「閉じた」に数える（暗幕・戻る・「このまま見る」は数えない）
+    openStep: async () => {
+      if (!props.step) return false;
+      const opened = await openTarget(props.step);
+      if (opened) countStepAsClose(props.app);
+      return opened;
+    },
+    closeToHome: () => closeToHome(props.app),
     showScene: () => { void Linking.openURL(sceneUrl(props.aspiration.id)).finally(close); },
     close,
     done: async () => {

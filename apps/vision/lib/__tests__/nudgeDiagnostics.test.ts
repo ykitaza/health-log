@@ -24,6 +24,8 @@ describe('nudgeDiagnostics', () => {
     expect(decisionLabel(d)).toBe('X：出す（1日の最初の1回）（画面を出せませんでした）');
     expect(decisionLabel({ ...d, launch: 'SHOWN' })).toBe('X：出す（1日の最初の1回）');
     expect(decisionLabel({ ...d, reason: 'SHOW_EVERY_TIME', launch: 'SHOWN' })).toBe('X：出す（開くたびに）');
+    expect(decisionLabel({ ...d, reason: 'SHOW_ON_OPEN', launch: 'SHOWN' })).toBe('X：出す（開いたとき）');
+    expect(decisionLabel({ ...d, reason: 'SHOW_EVERY_WATCH', launch: 'SHOWN' })).toBe('X：出す（20分ごと）');
   });
 
   it('詳細の行：アプリ数・場面数・今日出したアプリ・写した結果', () => {

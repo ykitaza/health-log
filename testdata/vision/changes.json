@@ -398,7 +398,20 @@
       "code": "invalid_fields"
     },
     {
-      "name": "出し方は3つだけ",
+      "name": "出し方「開いたときと、20分ごと」（新しく登録するアプリの既定）",
+      "entity_type": "nudge_app",
+      "op": "create",
+      "entity_id": "246b40d5-ced3-5658-934d-e7e6d796d9ea",
+      "fields": {
+        "package_name": "com.twitter.android",
+        "label": "X",
+        "mode": "open_and_every_20min",
+        "sort_order": 1
+      },
+      "expected": "accepted"
+    },
+    {
+      "name": "知らない出し方は断る",
       "entity_type": "nudge_app",
       "op": "update",
       "entity_id": "f47eb91e-6e30-5b77-9593-3c6d946b7d7d",

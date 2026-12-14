@@ -155,7 +155,7 @@ test('出すアプリ（F）：トグルでオフにし、出し方を変え、�
   await byTest(page, 'add-YouTube').click();
   await byTest(page, 'add-app').click();
   await byTest(page, 'add-X').click();
-  await expect(byTest(page, 'app-YouTube-mode')).toHaveText('1日の最初の1回');
+  await expect(byTest(page, 'app-YouTube-mode')).toHaveText('開いたときと、20分ごと');
   await byTest(page, 'app-X-mode').click();
   await expect(byTest(page, 'app-mode-off')).toHaveCount(0);
   // 出し方は行と一言の説明

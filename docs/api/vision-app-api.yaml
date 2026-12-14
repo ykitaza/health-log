@@ -477,6 +477,7 @@ components:
           type: string
         mode:
           enum:
+          - open_and_every_20min
           - first_of_day
           - after_20min
           - every_time

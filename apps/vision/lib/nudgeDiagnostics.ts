@@ -10,6 +10,8 @@ export const REASON_LABEL: Record<string, string> = {
   SHOW_FIRST_OF_DAY: '出す（1日の最初の1回）',
   SHOW_AFTER_WATCH: '出す（20分見たら1回）',
   SHOW_EVERY_TIME: '出す（開くたびに）',
+  SHOW_ON_OPEN: '出す（開いたとき）',
+  SHOW_EVERY_WATCH: '出す（20分ごと）',
   IGNORED: 'このアプリ・通知など（数えない）',
   LEFT: '登録していないアプリ・ホームに移った',
   OFF: '出さないにしたアプリ',
@@ -22,6 +24,7 @@ export const REASON_LABEL: Record<string, string> = {
   NO_CANDIDATES: '出す場面がない',
   STALE_TIMER: '古いタイマー',
   SCREEN_OFF: '画面が消えた',
+  CLOSED: '閉じた（ホームへ・一歩の開く先）',
 };
 
 /** 今日のひとつを起こした結果（LaunchResult） */

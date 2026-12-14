@@ -37,6 +37,7 @@ class NudgePolicyTest {
         "foreground" -> NudgePolicy.onForeground(event.getString("package"), at, config, env, state, event.optBoolean("activity", true))
         "timer" -> NudgePolicy.onWatchTimer(event.getString("package"), at, config, env, state)
         "screen_off" -> NudgePolicy.onScreenOff(state)
+        "closed" -> NudgePolicy.onClosed(state)
         else -> error("知らない出来事：$label")
       }
       val expect = event.getJSONObject("expect")
@@ -77,5 +78,6 @@ class NudgePolicyTest {
     assertEquals(NudgeMode.OFF, NudgeMode.fromWire("sometimes"))
     assertEquals(NudgeMode.AFTER_WATCH, NudgeMode.fromWire("after_20min"))
     assertEquals(NudgeMode.EVERY_TIME, NudgeMode.fromWire("every_time"))
+    assertEquals(NudgeMode.OPEN_AND_EVERY_WATCH, NudgeMode.fromWire("open_and_every_20min"))
   }
 }

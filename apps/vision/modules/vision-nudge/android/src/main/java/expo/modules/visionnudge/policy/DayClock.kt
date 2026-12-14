@@ -19,6 +19,18 @@ object DayClock {
   /** 日本時間の時計の分（0〜1439。午前4時の区切りとは関係なく、出さない時間に使う） */
   fun minuteOfDay(epochMs: Long): Int = (Math.floorMod(epochMs + OFFSET_MS, DAY_MS) / 60_000L).toInt()
 
+  /** 日の始まり（日本時間の午前4時）の時刻 */
+  fun startOf(dayIndex: Long): Long = dayIndex * DAY_MS - OFFSET_MS + DAY_START_HOUR * HOUR_MS
+
+  /** その時刻の日本時間の0時（暦の日の始まり。出さない時間・今日の残りに使う） */
+  fun midnightOf(epochMs: Long): Long = epochMs - Math.floorMod(epochMs + OFFSET_MS, DAY_MS)
+
+  /** 週の始まり（月曜）の日の番号。日の番号 0（1970-01-01）は木曜 */
+  fun weekStartOf(dayIndex: Long): Long = dayIndex - Math.floorMod(dayIndex + 3, 7L)
+
+  /** 曜日（0 が月曜、6 が日曜） */
+  fun weekdayOf(dayIndex: Long): Int = Math.floorMod(dayIndex + 3, 7L).toInt()
+
   /** 日の番号を YYYY-MM-DD に */
   fun dayKey(dayIndex: Long): String {
     // Howard Hinnant の civil_from_days
