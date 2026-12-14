@@ -1,6 +1,6 @@
-import { useState } from 'react';
-import { KeyboardTypeOptions, StyleSheet, View } from 'react-native';
-import { Input } from '@/components/Input';
+import { Ref, useState } from 'react';
+import { KeyboardTypeOptions, ReturnKeyTypeOptions, StyleSheet, View } from 'react-native';
+import { Input, InputRef } from '@/components/Input';
 import { Shake } from '@/components/motion';
 import { T } from '@/components/Text';
 import { colors, fonts, isHud, isStadium, radius, space, stadiumRadius } from '@/theme';
@@ -9,9 +9,9 @@ import { colors, fonts, isHud, isStadium, radius, space, stadiumRadius } from '@
  * M3 の outlined text field（高さ 56、枠 3.7:1、ラベルは枠の上）。選んでいるときは緑の 2px、間違いは赤の 2px。
  * 欄を離れたとき・確定したときに onDone（保存は呼ぶ側）。数字の欄（アカウントの画面の体の情報）と表示名の欄で使う
  */
-export function Field({ label, unit, value, shake, onChange, onDone, keyboardType = 'decimal-pad', maxLength }: {
+export function Field({ label, unit, value, shake, onChange, onDone, keyboardType = 'decimal-pad', maxLength, inputRef, returnKeyType }: {
   label: string; unit?: string; value: string; shake: number; onChange: (t: string) => void; onDone: () => void;
-  keyboardType?: KeyboardTypeOptions; maxLength?: number;
+  keyboardType?: KeyboardTypeOptions; maxLength?: number; inputRef?: Ref<InputRef>; returnKeyType?: ReturnKeyTypeOptions;
 }) {
   const [focused, setFocused] = useState(false);
   const tone = shake > 0 ? colors.danger : focused ? colors.accent : null;
@@ -19,12 +19,14 @@ export function Field({ label, unit, value, shake, onChange, onDone, keyboardTyp
     <Shake trigger={shake}>
       <View style={[s.field, tone != null && (isHud || isStadium ? { borderColor: tone, borderWidth: 2 } : { borderColor: tone, borderBottomWidth: 2 })]}>
         <Input
+          ref={inputRef}
           value={value}
           onChangeText={onChange}
           onFocus={() => setFocused(true)}
           onBlur={() => { setFocused(false); onDone(); }}
           onSubmitEditing={onDone}
           keyboardType={keyboardType}
+          returnKeyType={returnKeyType}
           maxLength={maxLength}
           placeholder="未設定"
           accessibilityLabel={label}

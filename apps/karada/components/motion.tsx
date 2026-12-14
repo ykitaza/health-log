@@ -1,10 +1,11 @@
 import { ComponentProps, ReactNode, useEffect, useRef, useState } from 'react';
-import { Modal, Platform, Pressable, PressableProps, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
+import { Modal, Platform, Pressable, PressableProps, StyleProp, StyleSheet, useWindowDimensions, View, ViewStyle } from 'react-native';
 import Animated, {
   EntryExitAnimationFunction, Easing, FadeInDown, interpolateColor, LinearTransition, useAnimatedProps, useAnimatedStyle, useReducedMotion,
   useSharedValue, withDelay, withSequence, withSpring, withTiming,
 } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
+import { useKeyboardHeight } from '@/hooks/useKeyboardHeight';
 import { changedDigits } from '@/lib/digits';
 import { colors, isHud, radius } from '@/theme';
 import { duration, EASE_IN, EASE_OUT, motionDuration, PRESS_SCALE, springs, STAGGER_TOTAL_MS, staggerDelay } from '@/theme/motion';
@@ -41,13 +42,16 @@ export function PressableScale({ style, scaleTo = PRESS_SCALE, onPressIn, onPres
 
 /**
  * 下から出るシート。開くとき 250ms で下から出て背景が暗くなり、閉じるとき 150ms で下へ抜ける。
- * 閉じる動きの間も、親の状態（visible）はすぐに変わる（次の操作や画面の切り替えを待たせない）
+ * 閉じる動きの間も、親の状態（visible）はすぐに変わる（次の操作や画面の切り替えを待たせない）。
+ * キーボード表示時はシートの外枠をキーボードの高さぶん持ち上げ、残り画面高に合わせて maxHeight を縮める
  */
 export function Sheet({ visible, onClose, children }: { visible: boolean; onClose: () => void; children: ReactNode }) {
   const reduced = useReducedMotion();
   const [mounted, setMounted] = useState(visible);
   const progress = useSharedValue(0);
   const height = useSharedValue(800);
+  const { keyboardHeight } = useKeyboardHeight();
+  const { height: windowHeight } = useWindowDimensions();
 
   useEffect(() => {
     if (visible) {
@@ -63,16 +67,18 @@ export function Sheet({ visible, onClose, children }: { visible: boolean; onClos
 
   const backdrop = useAnimatedStyle(() => ({ opacity: progress.get() }));
   const panel = useAnimatedStyle(() => ({ transform: [{ translateY: (1 - progress.get()) * height.get() }] }));
+  // キーボード表示中は、残り表示領域（ステータスバーぶんの余白 48dp を除く）に収まる高さへ制限する
+  const sheetMaxHeight = keyboardHeight > 0 ? Math.max(160, windowHeight - keyboardHeight - 48) : undefined;
 
   if (!mounted) return null;
   return (
     <Modal visible transparent animationType="none" onRequestClose={onClose}>
-      <View style={{ flex: 1 }} pointerEvents={visible ? 'auto' : 'none'}>
+      <View style={{ flex: 1, paddingBottom: keyboardHeight }} pointerEvents={visible ? 'auto' : 'none'}>
         <Animated.View style={[StyleSheet.absoluteFill, s.backdrop, backdrop]}>
           <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityRole="button" accessibilityLabel="閉じる" />
         </Animated.View>
         <View style={{ flex: 1 }} pointerEvents="box-none" />
-        <Animated.View style={[s.sheet, panel]} onLayout={(e) => height.set(e.nativeEvent.layout.height)}>
+        <Animated.View style={[s.sheet, sheetMaxHeight != null && { maxHeight: sheetMaxHeight }, panel]} onLayout={(e) => height.set(e.nativeEvent.layout.height)}>
           {children}
         </Animated.View>
       </View>

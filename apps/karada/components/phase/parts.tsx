@@ -4,6 +4,7 @@
 import { ReactNode, useEffect, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleProp, useWindowDimensions, View, ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useKeyboardHeight } from '@/hooks/useKeyboardHeight';
 import { addDays, addMonths, DateKey, formatJpDate, MONTH_NAMES_EN, WEEKDAY_EN, WEEKDAY_JA, weekday, yearMonth } from '@/lib/date';
 import { PHASE_LIMITS, PHASE_TICKS, PhaseTicks, tickState } from '@/lib/phases';
 import { accentSurface, colors, deco, isStadium, lbl, radius, stadiumRadius } from '@/theme';
@@ -23,6 +24,7 @@ export function PhaseFrame({ sys, sysJa = 'フェーズ', onBack, right, footer,
   sys: string; sysJa?: string; onBack: () => void; right?: ReactNode; footer?: ReactNode; children: ReactNode; testID?: string;
 }) {
   const { width } = useWindowDimensions();
+  const { keyboardHeight, keyboardVisible } = useKeyboardHeight();
   const side = 12 + Math.max(0, (width - 400) / 2);
   return (
     <HudFonts>
@@ -32,10 +34,10 @@ export function PhaseFrame({ sys, sysJa = 'フェーズ', onBack, right, footer,
           <View style={{ flex: 1, paddingHorizontal: 2 }}><Micro ja={sysJa}>{sys}</Micro></View>
           {right ?? <View style={{ width: 48 }} />}
         </View>
-        <ScrollView contentContainerStyle={{ paddingHorizontal: side, paddingBottom: 24, gap: 8 }} keyboardShouldPersistTaps="handled" testID={testID}>
+        <ScrollView contentContainerStyle={{ paddingHorizontal: side, paddingBottom: 24 + keyboardHeight, gap: 8 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" testID={testID}>
           {children}
         </ScrollView>
-        {footer && <View style={{ paddingHorizontal: side, paddingTop: 8, paddingBottom: 12, gap: 6 }}>{footer}</View>}
+        {footer && !keyboardVisible && <View style={{ paddingHorizontal: side, paddingTop: 8, paddingBottom: 12, gap: 6 }}>{footer}</View>}
       </SafeAreaView>
     </HudFonts>
   );
@@ -235,23 +237,25 @@ export function RehabStartSheet({ visible, onClose, title, paused, defaultName =
   useEffect(() => { if (visible) setName(defaultName); }, [visible, defaultName]);
   return (
     <Sheet visible={visible} onClose={onClose}>
-      <SheetBody title={title} error={error}>
-        <View style={{ gap: 10 }} testID="rehab-start-notes">
-          <NoteRow label="止まる">
-            {paused
-              ? `${paused.label}（${paused.week}週目）。時計を止め、療養の日数だけ終わりの日を後ろにずらします。`
-              : '実施中のフェーズはないので、止めるものはありません。療養の日数を数えます。'}
-          </NoteRow>
-          <NoteRow label="出さない">療養中と、戻ってから2週間は、体重のペースを判定しません。ホームの輪の週も進めません。</NoteRow>
-          <NoteRow label="見るもの">睡眠・食事・ケガの振り返り</NoteRow>
-        </View>
-        <T size={11.5} color={hud.muted} style={{ lineHeight: 17 }}>
-          終えるのは自分で決めます。直している途中のケガがすべて「直せた」になったら、終えるかを聞きます。
-        </T>
-        <TextField label="名前（なくてもよい。例：風邪）" value={name} onChange={setName} maxLength={PHASE_LIMITS.name} testID="phase-rehab-name" />
-        <HudButton label="療養に入る" busy={busy} onPress={() => onStart(name)} testID="phase-rehab-save" />
-        <TextButton label="やめる" onPress={onClose} />
-      </SheetBody>
+      <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" style={{ backgroundColor: hud.panel }}>
+        <SheetBody title={title} error={error}>
+          <View style={{ gap: 10 }} testID="rehab-start-notes">
+            <NoteRow label="止まる">
+              {paused
+                ? `${paused.label}（${paused.week}週目）。時計を止め、療養の日数だけ終わりの日を後ろにずらします。`
+                : '実施中のフェーズはないので、止めるものはありません。療養の日数を数えます。'}
+            </NoteRow>
+            <NoteRow label="出さない">療養中と、戻ってから2週間は、体重のペースを判定しません。ホームの輪の週も進めません。</NoteRow>
+            <NoteRow label="見るもの">睡眠・食事・ケガの振り返り</NoteRow>
+          </View>
+          <T size={11.5} color={hud.muted} style={{ lineHeight: 17 }}>
+            終えるのは自分で決めます。直している途中のケガがすべて「直せた」になったら、終えるかを聞きます。
+          </T>
+          <TextField label="名前（なくてもよい。例：風邪）" value={name} onChange={setName} maxLength={PHASE_LIMITS.name} testID="phase-rehab-name" />
+          <HudButton label="療養に入る" busy={busy} onPress={() => onStart(name)} testID="phase-rehab-save" />
+          <TextButton label="やめる" onPress={onClose} />
+        </SheetBody>
+      </ScrollView>
     </Sheet>
   );
 }

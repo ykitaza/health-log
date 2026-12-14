@@ -1,11 +1,11 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
-import { Linking, Pressable, StyleSheet, View } from 'react-native';
+import { Ref, useEffect, useRef, useState } from 'react';
+import { Linking, Pressable, ReturnKeyTypeOptions, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { Big3Badge } from '@/components/ExerciseFields';
 import { Icon } from '@/components/Icon';
 import { InjuryBand } from '@/components/InjuryBand';
-import { Input } from '@/components/Input';
+import { Input, InputRef, InputSubmitBehavior } from '@/components/Input';
 import { CheckPop, ColorFade, PopIn, Shake, useListMotion } from '@/components/motion';
 import { RestTimerBar, restTimer } from '@/components/RestTimer';
 import { Screen } from '@/components/Screen';
@@ -67,6 +67,7 @@ export default function EntryScreen() {
   // 保存は1つずつ（続けて届いた2回目は止める。保存して戻るときは、戻る間も押せないまま）
   const { busy: saving, run } = useBusy();
   const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const repsRefs = useRef<Map<string, InputRef>>(new Map());
 
   useEffect(() => {
     let alive = true;
@@ -257,6 +258,9 @@ export default function EntryScreen() {
                     error={!!err?.weight}
                     shake={err?.weight ? shakes : 0}
                     decimal
+                    returnKeyType="next"
+                    submitBehavior="submit"
+                    onSubmitEditing={() => repsRefs.current.get(d.key)?.focus()}
                   />
                 )}
                 <NumberInput
@@ -266,6 +270,11 @@ export default function EntryScreen() {
                   onChange={(t) => update(d.key, { reps: t })}
                   error={!!err?.reps}
                   shake={err?.reps ? shakes : 0}
+                  inputRef={(el) => {
+                    if (el) repsRefs.current.set(d.key, el);
+                    else repsRefs.current.delete(d.key);
+                  }}
+                  returnKeyType="done"
                 />
                 <Pressable
                   accessibilityRole="checkbox"
@@ -345,18 +354,23 @@ export default function EntryScreen() {
   );
 }
 
-function NumberInput({ value, placeholder, onChange, error, shake = 0, decimal, label }: {
+function NumberInput({ value, placeholder, onChange, error, shake = 0, decimal, label, inputRef, returnKeyType, submitBehavior, onSubmitEditing }: {
   value: string; placeholder: string; onChange: (t: string) => void; error?: boolean; shake?: number; decimal?: boolean; label: string;
+  inputRef?: Ref<InputRef>; returnKeyType?: ReturnKeyTypeOptions; submitBehavior?: InputSubmitBehavior; onSubmitEditing?: () => void;
 }) {
   const [focused, setFocused] = useState(false);
   return (
     <Shake trigger={shake} style={{ flex: 1, minWidth: 0 }}>
       <Input
+        ref={inputRef}
         value={value}
         onChangeText={onChange}
         placeholder={placeholder}
         placeholderTextColor={placeholderColor}
         keyboardType={decimal ? 'decimal-pad' : 'number-pad'}
+        returnKeyType={returnKeyType}
+        submitBehavior={submitBehavior}
+        onSubmitEditing={onSubmitEditing}
         accessibilityLabel={label}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}

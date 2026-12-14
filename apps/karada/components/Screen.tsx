@@ -4,6 +4,7 @@ import { RefreshControl, ScrollView, ScrollViewInstance, View, ViewInstance } fr
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
 import { Edge, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { usePullToSync } from '@/hooks/sync';
+import { useKeyboardHeight } from '@/hooks/useKeyboardHeight';
 import { ScrollWatchProvider, useScrollTarget, useScrollWatch } from '@/hooks/useOnScreen';
 import { ScrollToTopTarget, scrollToTopTarget } from '@/lib/scrollToTop';
 import { colors, isHud, radius, rowOnFill, size, space } from '@/theme';
@@ -22,7 +23,8 @@ export function Screen({ children, footer, scroll = true, tab, bottomSpace = 24,
   underStatusBar?: boolean;
 }) {
   const insets = useSafeAreaInsets();
-  const contentContainerStyle = { paddingHorizontal: space.screen, paddingBottom: bottomSpace };
+  const { keyboardHeight, keyboardVisible } = useKeyboardHeight();
+  const contentContainerStyle = { paddingHorizontal: space.screen, paddingBottom: bottomSpace + keyboardHeight };
   const edges: Edge[] = tab ? ['top'] : ['top', 'bottom'];
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={underStatusBar ? edges.filter((e) => e !== 'top') : edges}>
@@ -34,7 +36,7 @@ export function Screen({ children, footer, scroll = true, tab, bottomSpace = 24,
       ) : (
         <View style={{ flex: 1, paddingHorizontal: space.screen }}>{children}</View>
       )}
-      {footer && <View style={{ paddingHorizontal: space.screen, paddingTop: space.s, paddingBottom: space.l, gap: space.s }}>{footer}</View>}
+      {footer && !keyboardVisible && <View style={{ paddingHorizontal: space.screen, paddingTop: space.s, paddingBottom: space.l, gap: space.s }}>{footer}</View>}
     </SafeAreaView>
   );
 }
@@ -45,7 +47,7 @@ function PlainScroll({ children, contentContainerStyle, scrollRef }: { children:
   useImperativeHandle(scrollRef, () => scroll.current!, []);
   const { watch, props } = useScrollWatch(scroll);
   return (
-    <ScrollView ref={scroll} contentContainerStyle={contentContainerStyle} keyboardShouldPersistTaps="handled" {...props}>
+    <ScrollView ref={scroll} contentContainerStyle={contentContainerStyle} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" {...props}>
       <ScrollWatchProvider value={watch}>{children}</ScrollWatchProvider>
     </ScrollView>
   );
@@ -77,6 +79,7 @@ function PullToSyncScroll({ children, contentContainerStyle, fab, markTop }: { c
         ref={scroll}
         contentContainerStyle={contentContainerStyle}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         {...props}
         refreshControl={
           <RefreshControl

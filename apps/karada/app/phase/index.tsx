@@ -481,7 +481,7 @@ function PlanSheet({ visible, mode, onMode, onClose, phase, phases, today, unit,
 
   return (
     <Sheet visible={visible} onClose={onClose}>
-      <ScrollView keyboardShouldPersistTaps="handled" style={{ backgroundColor: hud.panel }} testID="phase-plan-sheet">
+      <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" style={{ backgroundColor: hud.panel }} testID="phase-plan-sheet">
         <SheetBody title="計画を編集" error={error}>
           <ModeTabs<PlanMode> value={mode} onChange={onMode} options={[
             { key: 'change', title: '今日から計画を変える', sub: '途中で目標や期間を変える' },
@@ -541,11 +541,13 @@ function MealSheet({ visible, onClose, targets, weightKg, busy, error, onSave }:
   };
   return (
     <Sheet visible={visible} onClose={onClose}>
-      <SheetBody title="食事の目標" error={local ?? error}>
-        <MealFields draft={draft} onChange={setDraft} weightKg={weightKg} />
-        <T size={11.5} color={hud.muted}>フェーズに持たせる目標です。計画を変える・直すと、計画から計算し直した値に置き換わります。毎日の食事の記録の目標（食事の目標の画面）は変わりません。</T>
-        <HudButton label="保存" busy={busy} onPress={save} testID="phase-meals-save" />
-      </SheetBody>
+      <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" style={{ backgroundColor: hud.panel }}>
+        <SheetBody title="食事の目標" error={local ?? error}>
+          <MealFields draft={draft} onChange={setDraft} weightKg={weightKg} />
+          <T size={11.5} color={hud.muted}>フェーズに持たせる目標です。計画を変える・直すと、計画から計算し直した値に置き換わります。毎日の食事の記録の目標（食事の目標の画面）は変わりません。</T>
+          <HudButton label="保存" busy={busy} onPress={save} testID="phase-meals-save" />
+        </SheetBody>
+      </ScrollView>
     </Sheet>
   );
 }
