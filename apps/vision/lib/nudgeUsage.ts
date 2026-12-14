@@ -43,6 +43,7 @@ export function todayUsageOf(raw: unknown): NudgeTodayUsage | null {
     since: since && kind ? { ms: num(since.ms), from: num(since.from), kind } : null,
     remaining: { ms: num(remaining.ms), endsAt: str(remaining.endsAt) || '24:00' },
     yesterday: dayStateOf(t.yesterday),
+    ...(typeof t.sessionMs === 'number' && Number.isFinite(t.sessionMs) ? { sessionMs: t.sessionMs } : {}),
   };
 }
 
@@ -82,6 +83,30 @@ export function countStepAsClose(app: App, api: VisionNudgeApi | null = VisionNu
   } catch {
     return null;
   }
+}
+
+/**
+ * 今日のひとつの「閉じる」（v8）：数えるだけ（閉じた瞬間 C1 を見せてから goHomeFrom でホームへ）。
+ * 数えなかった（設定の「試す」・モジュールがない・古い APK で recordClose か goHome がない）ときは null
+ */
+export function recordCloseFrom(app: App, api: VisionNudgeApi | null = VisionNudge): NudgeCloseResult | null {
+  if (!api?.goHome) return null;
+  const r = countStepAsClose(app, api);
+  return r?.counted ? r : null;
+}
+
+/** ホームへ戻す。goHome がない古い APK では、今までの closeToHome（数えてホームへ、なければ閉じるだけ） */
+export function goHomeFrom(app: App, api: VisionNudgeApi | null = VisionNudge): void {
+  if (api?.goHome) {
+    try {
+      api.goHome();
+      return;
+    } catch {
+      api.closeTodayOne?.();
+      return;
+    }
+  }
+  closeToHome(app, api);
 }
 
 /**

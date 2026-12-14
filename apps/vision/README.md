@@ -14,10 +14,12 @@
 | `app/write.tsx` | 自分で書く（D2・D2f・D2ex）と書き直す（D2b。`?id=`）。写真（ギャラリーから選び、長い辺 1600px に縮めて端末だけに置く）、どんな場面（手がかりはプレースホルダーと欄の下の灰色の1行）、小さな一歩（3つまで・開く先）、もっと書く（なぜ・分野・短い名前）、この場面を消す |
 | `app/settings.tsx` | 設定（E）。開いたときに出すもの（出すアプリ・出し方・出さない時間・許可）、アカウントと同期、コネクタ |
 | `app/nudge-apps.tsx` | 出すアプリ（F）。アプリごとの出し方とトグル、「＋ アプリを追加」 |
-| `app/dev/today-one.tsx` | 開発用：今日のひとつ（I1・I1b）を web で見る（`?step=none` で開く先のない一歩） |
-| `features/todayOne/` | 今日のひとつの部品 `TodayOne` と入口 `TodayOneRoot`（受け渡しの形は `lib/todayOne.ts`。透過の Activity と AppRegistry の登録は #398） |
+| `app/dev/today-one.tsx` | 開発用：今日のひとつ（v8 の I1 と閉じた瞬間 C1）を web で見る（`?step=none` で開く先のない一歩、`?hold=ミリ秒` で閉じた瞬間を見せる時間）。時間の段は、ネイティブのモジュール（E2E では偽のモジュール `window.__visionNudgeFake`）があるときだけ |
+| `app/week.tsx` | 週のふりかえり（v8 W1。#36）。使った時間の棒と平均の点線・週の輪・先週との差・アプリごと。記録はネイティブ（端末の中だけ） |
+| `app/life-weeks.tsx` | 人生の残りの週（v7 E4。#36）。生まれた年月・何歳まで（80・85・90）。端末の中だけ |
+| `features/todayOne/` | 今日のひとつの部品 `TodayOne`（時間の段 `TimeBlock`・閉じた瞬間 `CloseMoment`）と入口 `TodayOneRoot`（受け渡しの形は `lib/todayOne.ts`。透過の Activity と AppRegistry の登録は #398）。時間と閉じるの言い方は `lib/timeClose.ts` |
 | `lib/nudgeBridge.ts` | ネイティブのモジュール（#398 の `VisionNudge`。仮の名前と関数）を呼ぶ口。ないとき（web・jest・#398 の前の APK）は null |
-| `components/` | Print・Seal・Button（primary・secondary・text）・Chip・SheetHeader・BottomSheet・TopBar・Row・Field・StepRow |
+| `components/` | Print・Seal・Button（primary・secondary・text・accent）・Chip・SheetHeader・BottomSheet・TopBar・Row・Field・StepRow、時間と閉じるの DayRing（日の輪）・WeekRings（週の輪の列と凡例）・DayBand（1日の帯） |
 | `theme/` | 色・余白・文字（Noto Sans JP・Klee One・Shippori Mincho B1） |
 | `db/` | 端末の SQLite。同期の9つの種類（`db/syncSpec.ts`）と outbox のトリガー、場面（`repositories/aspirations.ts`）と出すアプリ（`repositories/nudge.ts`）の読み書き |
 | `lib/auth`・`lib/sync`・`hooks/` | ことばから写したログインと同期 |

@@ -13,6 +13,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.util.Log
+import android.view.HapticFeedbackConstants
 import expo.modules.kotlin.exception.CodedException
 import expo.modules.kotlin.functions.Coroutine
 import expo.modules.kotlin.modules.Module
@@ -225,6 +226,14 @@ class VisionNudgeModule : Module() {
       goHome()
     }
 
+    /** 閉じた瞬間（C1）の触覚。Android 11 以降は CONFIRM、それより前は VIRTUAL_KEY。端末の触覚の設定に従う（performHapticFeedback） */
+    Function("confirmHaptic") {
+      val activity = appContext.currentActivity ?: return@Function false
+      val constant = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.VIRTUAL_KEY
+      activity.runOnUiThread { activity.window?.decorView?.performHapticFeedback(constant) }
+      true
+    }
+
     /** 「閉じる」：数えて（recordClose）、ホームへ戻す（goHome）。閉じたあとの回数を返す */
     Function("closeToHome") { packageName: String? ->
       val counts = recordClose(packageName)
@@ -368,6 +377,7 @@ class VisionNudgeModule : Module() {
     "since" to t.since?.let { mapOf("ms" to it.ms.toDouble(), "from" to it.from.toDouble(), "kind" to it.kind.wire) },
     "remaining" to mapOf("ms" to t.remaining.ms.toDouble(), "endsAt" to hhmm(t.remaining.endMinute)),
     "yesterday" to t.yesterday.wire,
+    "sessionMs" to t.sessionMs.toDouble(),
   )
 
   private fun hhmm(minute: Int): String = String.format(java.util.Locale.ROOT, "%02d:%02d", minute / 60, minute % 60)
