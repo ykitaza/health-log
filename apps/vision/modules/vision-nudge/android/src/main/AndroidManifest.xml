@@ -4,6 +4,8 @@
     他のアプリの上に出すための許可。消されていないかは config plugin（app.plugin.js）が確かめる
   -->
   <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
   <queries>
     <!-- 出すアプリを選ぶ（listLaunchableApps）と、一歩の開く先のアプリを開くため（API 30 から要る） -->
@@ -53,5 +55,16 @@
       android:taskAffinity="${applicationId}.todayone"
       android:theme="@style/Theme.VisionNudge.TodayOne"
       android:windowSoftInputMode="adjustResize" />
+
+    <!-- 朝の通知（N1）・月曜の先週のまとめ（N1-月）の定時チェックと、再起動後の予約の張り直し -->
+    <receiver
+      android:name="expo.modules.visionnudge.NotificationReceiver"
+      android:exported="false">
+      <intent-filter>
+        <action android:name="android.intent.action.BOOT_COMPLETED" />
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+        <action android:name="expo.modules.visionnudge.ACTION_MORNING_CHECK" />
+      </intent-filter>
+    </receiver>
   </application>
 </manifest>

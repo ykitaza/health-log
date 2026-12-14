@@ -26,6 +26,9 @@ const repos: any = {
     listApps: async () => [{ id: 'x', packageName: 'com.google.android.youtube', label: 'YouTube', mode: 'first_of_day', sortOrder: 0 }],
     getQuiet: async () => ({ start: '23:00', end: '07:00' }),
   },
+  local: {
+    timeSettings: async () => ({ showUsed: true, notify: { morning: true, monday: true }, life: { on: false, birth: null, age: 85 } }),
+  },
 };
 
 describe('nudgePush', () => {
@@ -42,20 +45,31 @@ describe('nudgePush', () => {
       .toEqual({ apps: [{ packageName: 'p', label: 'P', mode: 'off' }], quietStart: null, quietEnd: null });
   });
 
-  it('モジュールがあれば setConfig と setCandidates を呼ぶ。なければ何もしない', async () => {
+  it('モジュールがあれば setConfig・setCandidates・setNotificationPrefs を呼ぶ。なければ何もしない', async () => {
     const setConfig = jest.fn(async () => {});
     const setCandidates = jest.fn(async () => {});
-    const nudge: VisionNudgeApi = { setConfig, setCandidates };
+    const setNotificationPrefs = jest.fn(async () => {});
+    const nudge: VisionNudgeApi = { setConfig, setCandidates, setNotificationPrefs };
     expect(await pushNudge(repos, nudge)).toBe(true);
     expect(setConfig).toHaveBeenCalledWith({
       apps: [{ packageName: 'com.google.android.youtube', label: 'YouTube', mode: 'first_of_day' }], quietStart: '23:00', quietEnd: '07:00',
     });
+    expect(setNotificationPrefs).toHaveBeenCalledWith(true, true);
     // 入れ子の null（category・photoUri）があっても渡せるよう、JSON の文字列で渡す
     const sent = (setCandidates.mock.calls[0] as unknown[])[0];
     expect(typeof sent).toBe('string');
     expect(JSON.parse(sent as string)).toHaveLength(2);
     expect(JSON.parse(sent as string)[0].aspiration.photoUri).toBeNull();
     expect(await pushNudge(repos, null)).toBe(false);
+  });
+
+  it('setNotificationPrefs が失敗しても setConfig・setCandidates は写し、理由をまとめて投げる', async () => {
+    const setConfig = jest.fn(async () => {});
+    const setCandidates = jest.fn(async () => {});
+    const setNotificationPrefs = jest.fn(async () => { throw new Error('通知の予約に失敗'); });
+    await expect(pushNudge(repos, { setConfig, setCandidates, setNotificationPrefs })).rejects.toThrow('setNotificationPrefs: 通知の予約に失敗');
+    expect(setConfig).toHaveBeenCalledTimes(1);
+    expect(setCandidates).toHaveBeenCalledTimes(1);
   });
 
   it('setConfig が失敗しても setCandidates は写し、理由をまとめて投げる', async () => {

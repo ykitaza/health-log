@@ -22,6 +22,7 @@ import expo.modules.visionnudge.policy.NudgeEnv
 import expo.modules.visionnudge.policy.NudgePolicy
 import expo.modules.visionnudge.policy.NudgeReason
 import expo.modules.visionnudge.policy.NudgeState
+import expo.modules.visionnudge.policy.NotificationPolicy
 import expo.modules.visionnudge.policy.TodayLaunch
 import expo.modules.visionnudge.policy.UsageRecorder
 
@@ -45,6 +46,8 @@ class NudgeAccessibilityService : AccessibilityService() {
   private var candidateCount = 0
   private var timerPackage: String? = null
   private var screenOffRegistered = false
+  /** 朝の通知のフォールバック確認をした日（同じ日に何度も評価しない） */
+  private var lastNotificationCheckDay: Long? = null
   /** 「パッケージ名/クラス名」が Activity か（PackageManager を毎回引かない） */
   private val activityCache = HashMap<String, Boolean>()
 
@@ -58,7 +61,11 @@ class NudgeAccessibilityService : AccessibilityService() {
     override fun onReceive(context: Context, intent: Intent) {
       when (intent.action) {
         Intent.ACTION_SCREEN_OFF -> apply(NudgePolicy.onScreenOff(state), null)
-        Intent.ACTION_SCREEN_ON -> store.updateUsage { UsageRecorder.touch(it, System.currentTimeMillis()) }
+        Intent.ACTION_SCREEN_ON -> {
+          val now = System.currentTimeMillis()
+          store.updateUsage { UsageRecorder.touch(it, now) }
+          checkMorningNotification(now)
+        }
       }
     }
   }
@@ -75,6 +82,9 @@ class NudgeAccessibilityService : AccessibilityService() {
     ContextCompat.registerReceiver(this, screenOff, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
     screenOffRegistered = true
     instance = this
+    val now = System.currentTimeMillis()
+    checkMorningNotification(now)
+    NudgeNotifier.scheduleNext(this, store, now)
   }
 
   override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -128,10 +138,21 @@ class NudgeAccessibilityService : AccessibilityService() {
   /** 設定と候補を読み直し、受け取るアプリを絞り直す（RN の setConfig・setCandidates のあと） */
   fun reload() {
     activityCache.clear()
+    lastNotificationCheckDay = null
     config = store.config()
     candidateCount = store.candidates().size
     homePackages = resolveHomePackages()
     applyServiceInfo()
+  }
+
+  private fun checkMorningNotification(now: Long) {
+    if (!::store.isInitialized) return
+    val today = DayClock.dayIndex(now)
+    if (lastNotificationCheckDay == today) return
+    if (!NotificationPolicy.isDueNow(now, config.quiet, store.lastNotifiedDay())) return
+    lastNotificationCheckDay = today
+    NudgeNotifier.checkAndNotify(this, store, now)
+    NudgeNotifier.scheduleNext(this, store, now)
   }
 
   private fun env() = NudgeEnv(

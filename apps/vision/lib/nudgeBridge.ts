@@ -138,6 +138,10 @@ export type VisionNudgeApi = {
   openUrl?(url: string, packageName: string | null): Promise<boolean>;
   /** 出すアプリ・出し方・出さない時間を渡す（保存・同期のあと） */
   setConfig?(config: NudgeConfigInput): Promise<void>;
+  /** 通知の設定（開かなかった日の朝の通知・月曜の先週のまとめ）を渡し、次の朝の予約を置き直す */
+  setNotificationPrefs?(morningNotOpened: boolean, mondaySummary: boolean): Promise<void>;
+  /** 通知の許可があるか（Android 13 以降の POST_NOTIFICATIONS と、端末の通知設定） */
+  getNotificationPermission?(): Promise<boolean>;
   /**
    * 今日のひとつの候補を渡す（保存・同期のあと）。ネイティブが日替わりで1つ選ぶ。
    * NudgeCandidateInput[] を JSON の文字列にして渡す（配列のままだと、入れ子の null で Expo の変換が失敗する）

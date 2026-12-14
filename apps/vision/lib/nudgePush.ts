@@ -32,9 +32,17 @@ export async function candidatesOf(repos: Pick<Repositories, 'aspirations'>): Pr
  * 写す。モジュールがなければ何もしない（false）。
  * 設定と候補は別々に写す（片方で失敗しても、もう片方は写す）。失敗したら、両方の理由をまとめて投げる
  */
-export async function pushNudge(repos: Pick<Repositories, 'aspirations' | 'nudge'>, nudge: VisionNudgeApi | null = VisionNudge): Promise<boolean> {
+export async function pushNudge(
+  repos: Pick<Repositories, 'aspirations' | 'nudge'> & Partial<Pick<Repositories, 'local'>>,
+  nudge: VisionNudgeApi | null = VisionNudge,
+): Promise<boolean> {
   if (!nudge?.setConfig || !nudge.setCandidates) return false;
-  const [apps, quiet, candidates] = await Promise.all([repos.nudge.listApps(), repos.nudge.getQuiet(), candidatesOf(repos)]);
+  const [apps, quiet, candidates, timeSettings] = await Promise.all([
+    repos.nudge.listApps(),
+    repos.nudge.getQuiet(),
+    candidatesOf(repos),
+    repos.local?.timeSettings(),
+  ]);
   const errors: string[] = [];
   try {
     await nudge.setConfig(configOf(apps, quiet));
@@ -45,6 +53,13 @@ export async function pushNudge(repos: Pick<Repositories, 'aspirations' | 'nudge
     await nudge.setCandidates(JSON.stringify(candidates));
   } catch (e) {
     errors.push(`setCandidates: ${messageOf(e)}`);
+  }
+  if (nudge.setNotificationPrefs && timeSettings) {
+    try {
+      await nudge.setNotificationPrefs(timeSettings.notify.morning, timeSettings.notify.monday);
+    } catch (e) {
+      errors.push(`setNotificationPrefs: ${messageOf(e)}`);
+    }
   }
   if (errors.length) throw new Error(errors.join(' / '));
   return true;

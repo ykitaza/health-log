@@ -12,6 +12,7 @@ import expo.modules.visionnudge.policy.TodayPick
 import expo.modules.visionnudge.policy.AliveSpan
 import expo.modules.visionnudge.policy.AppDay
 import expo.modules.visionnudge.policy.DayClock
+import expo.modules.visionnudge.policy.NotificationPrefs
 import expo.modules.visionnudge.policy.OpenWatch
 import expo.modules.visionnudge.policy.UsageLog
 import expo.modules.visionnudge.policy.UsageRecorder
@@ -86,6 +87,27 @@ class NudgeStore(context: Context) {
 
   fun watchMinutes(): Int = watchMinutes
 
+  /** 通知の設定（朝の通知・月曜の先週のまとめ）。既定は朝オン・月曜オフ */
+  fun notificationPrefs(): NotificationPrefs = NotificationPrefs(
+    morningNotOpened = prefs.getBoolean(KEY_NOTIFY_MORNING, true),
+    mondaySummary = prefs.getBoolean(KEY_NOTIFY_MONDAY, false),
+  )
+
+  fun saveNotificationPrefs(morningNotOpened: Boolean, mondaySummary: Boolean) {
+    prefs.edit()
+      .putBoolean(KEY_NOTIFY_MORNING, morningNotOpened)
+      .putBoolean(KEY_NOTIFY_MONDAY, mondaySummary)
+      .apply()
+  }
+
+  /** 最後に朝の通知を送った日の番号（午前4時区切り）。未送信なら null */
+  fun lastNotifiedDay(): Long? =
+    if (prefs.contains(KEY_LAST_NOTIFIED_DAY)) prefs.getLong(KEY_LAST_NOTIFIED_DAY, Long.MIN_VALUE).takeIf { it != Long.MIN_VALUE } else null
+
+  fun saveLastNotifiedDay(dayIndex: Long) {
+    prefs.edit().putLong(KEY_LAST_NOTIFIED_DAY, dayIndex).apply()
+  }
+
   /** 今日の記録を消す（最後に出した日と、最後に出した場面） */
   fun clearToday() {
     prefs.edit().remove(KEY_LAST_SHOWN).remove(KEY_LAST_PICK).apply()
@@ -141,6 +163,9 @@ class NudgeStore(context: Context) {
     private const val KEY_LAST_PICK = "lastPick"
     private const val KEY_LAST_DECISION = "lastDecision"
     private const val KEY_USAGE = "usage"
+    private const val KEY_NOTIFY_MORNING = "notifyMorning"
+    private const val KEY_NOTIFY_MONDAY = "notifyMonday"
+    private const val KEY_LAST_NOTIFIED_DAY = "lastNotifiedDay"
     private val USAGE_LOCK = Any()
     /** 読んだ記録（プロセスの中で1つ）。savedUsage は最後に書いたもの */
     @Volatile private var cachedUsage: UsageLog? = null
