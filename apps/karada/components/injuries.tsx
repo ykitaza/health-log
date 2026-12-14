@@ -1,7 +1,7 @@
 // ケガの記録の部品（Figma「スタディ：ケガの記録」の強め版）。一覧の体の図（BODY MAP // SCAN）、走査の枠、状態の札、一覧の行
 import { router } from 'expo-router';
 import { ReactNode, useState } from 'react';
-import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, Line, Path, Pattern, Rect } from 'react-native-svg';
 import type { Injury } from '@/db/repositories/injuries';
@@ -307,9 +307,7 @@ export function ReviewSheet({ draft, onChange, today, exerciseName, locked, erro
     <>
       <Sheet visible={draft != null && !picking} onClose={onClose}>
         {draft && (
-          // 入力欄がキーボードに隠れないように（components/BodyInputSheet.tsx と同じ）
-          <KeyboardAvoidingView behavior="padding">
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: space.l, paddingTop: space.s, paddingBottom: space.xl + insets.bottom, gap: space.m }}>
+          <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={{ paddingHorizontal: space.l, paddingTop: space.s, paddingBottom: space.xl + insets.bottom, gap: space.m }}>
             <View style={{ alignSelf: 'center', width: 32, height: 4, borderRadius: 2, backgroundColor: colors.sub }} />
             <T variant="headlineS" accessibilityRole="header">振り返りを足す</T>
             {locked ? (
@@ -356,7 +354,6 @@ export function ReviewSheet({ draft, onChange, today, exerciseName, locked, erro
               <Button label="AI で書く" icon="chat" variant="text" accessibilityLabel={`${AI_RECORD_LABEL}（振り返り）`} onPress={onAi} testID="review-ai-record" />
             )}
           </ScrollView>
-          </KeyboardAvoidingView>
         )}
       </Sheet>
       {draft && !locked && (

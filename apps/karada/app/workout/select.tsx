@@ -72,6 +72,7 @@ export default function SelectExerciseScreen() {
           onChangeText={setQuery}
           placeholder="種目を検索"
           accessibilityLabel="種目を検索"
+          returnKeyType="search"
           style={{ flex: 1, minWidth: 0, alignSelf: 'stretch', color: colors.text, fontFamily: fonts.regular, fontSize: 16 }}
         />
       </View>

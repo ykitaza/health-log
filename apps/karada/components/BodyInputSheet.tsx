@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
+import { Ref, useRef, useState } from 'react';
+import { ReturnKeyTypeOptions, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { DailyBody } from '@/lib/body';
 import { formatJpDate } from '@/lib/date';
@@ -7,7 +7,7 @@ import { LIMITS, MEMO_MAX_LENGTH, memoLengthError, parseInRange } from '@/lib/li
 import { fmt1, kgToUnit, trimNumber, WeightUnit } from '@/lib/units';
 import { colors, fonts, isHud, isStadium, radius, space } from '@/theme';
 import { CLASSIC_FIELD, STADIUM_FIELD } from './Field';
-import { Input } from './Input';
+import { Input, InputRef, InputSubmitBehavior } from './Input';
 import { Sheet, Shake } from './motion';
 import { T } from './Text';
 import { Button } from './ui';
@@ -51,6 +51,8 @@ function Body({ date, day, imported, unit, onSave }: {
   // 間違えた回数（そのたびに欄を揺らす）
   const [shakes, setShakes] = useState<Record<Field, number>>({ weightKg: 0, bodyFatPct: 0 });
   const [busy, setBusy] = useState(false);
+  const bodyFatRef = useRef<InputRef>(null);
+  const memoRef = useRef<InputRef>(null);
 
   const save = async () => {
     const patch: BodyInputPatch = {};
@@ -83,54 +85,62 @@ function Body({ date, day, imported, unit, onSave }: {
 
   const hasImported = imported != null && (imported.weightKg != null || imported.bodyFatPct != null);
   return (
-    <KeyboardAvoidingView behavior="padding">
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: space.l, paddingBottom: space.l + insets.bottom, gap: space.l }}>
-        <View style={{ gap: space.s }}>
-          <T variant="headlineS" accessibilityRole="header">計測を入れる</T>
-          <T variant="bodyM" color={colors.sub}>
-            {formatJpDate(date)}{hasImported ? '・Health Connect から取り込んだ値は、ここで直せます' : ''}
-          </T>
-        </View>
-        <View style={{ flexDirection: 'row', gap: space.m }}>
-          <NumberField
-            label="体重" unit={unit} value={texts.weightKg} shake={shakes.weightKg} error={errors.weightKg != null}
-            onChange={(t) => setTexts((x) => ({ ...x, weightKg: t }))}
-            imported={imported?.weightKg != null ? `取り込み ${fmt1(kgToUnit(imported.weightKg, unit))} ${unit}` : null}
-          />
-          <NumberField
-            label="体脂肪率" unit="%" value={texts.bodyFatPct} shake={shakes.bodyFatPct} error={errors.bodyFatPct != null}
-            onChange={(t) => setTexts((x) => ({ ...x, bodyFatPct: t }))}
-            imported={imported?.bodyFatPct != null ? `取り込み ${fmt1(imported.bodyFatPct)} %` : null}
-          />
-        </View>
-        <View style={[s.field, errors.memo != null && s.fieldError]}>
-          <Input
-            value={texts.memo}
-            onChangeText={(t) => setTexts((x) => ({ ...x, memo: t }))}
-            maxLength={MEMO_MAX_LENGTH}
-            placeholder="例：朝・起床後に計測"
-            accessibilityLabel="体組成のメモ"
-            style={s.memoInput}
-          />
-          <View style={s.fieldLabel} pointerEvents="none">
-            <T variant="bodyS" color={errors.memo != null ? colors.danger : colors.sub}>メモ</T>
-          </View>
-        </View>
-        {(['weightKg', 'bodyFatPct', 'memo'] as const).map((k) => errors[k] && (
-          <T key={k} variant="bodyS" color={colors.danger} accessibilityLiveRegion="polite" style={{ marginTop: -space.s }}>{errors[k]}</T>
-        ))}
-        <T variant="bodyS" color={colors.sub}>
-          手入力した値が取り込みより先に出ます。欄を空にして保存すると、取り込みの値に戻ります（取り込みがなければ消えます）
+    <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={{ padding: space.l, paddingBottom: space.l + insets.bottom, gap: space.l }}>
+      <View style={{ gap: space.s }}>
+        <T variant="headlineS" accessibilityRole="header">計測を入れる</T>
+        <T variant="bodyM" color={colors.sub}>
+          {formatJpDate(date)}{hasImported ? '・Health Connect から取り込んだ値は、ここで直せます' : ''}
         </T>
-        <Button label={busy ? '保存しています…' : '保存'} busy={busy} onPress={save} testID="body-save" />
-      </ScrollView>
-    </KeyboardAvoidingView>
+      </View>
+      <View style={{ flexDirection: 'row', gap: space.m }}>
+        <NumberField
+          label="体重" unit={unit} value={texts.weightKg} shake={shakes.weightKg} error={errors.weightKg != null}
+          onChange={(t) => setTexts((x) => ({ ...x, weightKg: t }))}
+          imported={imported?.weightKg != null ? `取り込み ${fmt1(kgToUnit(imported.weightKg, unit))} ${unit}` : null}
+          returnKeyType="next"
+          submitBehavior="submit"
+          onSubmitEditing={() => bodyFatRef.current?.focus()}
+        />
+        <NumberField
+          label="体脂肪率" unit="%" value={texts.bodyFatPct} shake={shakes.bodyFatPct} error={errors.bodyFatPct != null}
+          onChange={(t) => setTexts((x) => ({ ...x, bodyFatPct: t }))}
+          imported={imported?.bodyFatPct != null ? `取り込み ${fmt1(imported.bodyFatPct)} %` : null}
+          inputRef={bodyFatRef}
+          returnKeyType="next"
+          submitBehavior="submit"
+          onSubmitEditing={() => memoRef.current?.focus()}
+        />
+      </View>
+      <View style={[s.field, errors.memo != null && s.fieldError]}>
+        <Input
+          ref={memoRef}
+          value={texts.memo}
+          onChangeText={(t) => setTexts((x) => ({ ...x, memo: t }))}
+          maxLength={MEMO_MAX_LENGTH}
+          placeholder="例：朝・起床後に計測"
+          accessibilityLabel="体組成のメモ"
+          returnKeyType="done"
+          style={s.memoInput}
+        />
+        <View style={s.fieldLabel} pointerEvents="none">
+          <T variant="bodyS" color={errors.memo != null ? colors.danger : colors.sub}>メモ</T>
+        </View>
+      </View>
+      {(['weightKg', 'bodyFatPct', 'memo'] as const).map((k) => errors[k] && (
+        <T key={k} variant="bodyS" color={colors.danger} accessibilityLiveRegion="polite" style={{ marginTop: -space.s }}>{errors[k]}</T>
+      ))}
+      <T variant="bodyS" color={colors.sub}>
+        手入力した値が取り込みより先に出ます。欄を空にして保存すると、取り込みの値に戻ります（取り込みがなければ消えます）
+      </T>
+      <Button label={busy ? '保存しています…' : '保存'} busy={busy} onPress={save} testID="body-save" />
+    </ScrollView>
   );
 }
 
 /** M3 の outlined text field（高さ 56、ラベルは枠の上）。下に取り込みの値。間違いは赤の 2px の枠と揺れ */
-function NumberField({ label, unit, value, shake, error, onChange, imported }: {
+function NumberField({ label, unit, value, shake, error, onChange, imported, inputRef, returnKeyType, submitBehavior, onSubmitEditing }: {
   label: string; unit: string; value: string; shake: number; error: boolean; onChange: (t: string) => void; imported: string | null;
+  inputRef?: Ref<InputRef>; returnKeyType?: ReturnKeyTypeOptions; submitBehavior?: InputSubmitBehavior; onSubmitEditing?: () => void;
 }) {
   const [focused, setFocused] = useState(false);
   const tone = error ? colors.danger : focused ? colors.accent : null;
@@ -139,11 +149,15 @@ function NumberField({ label, unit, value, shake, error, onChange, imported }: {
       <Shake trigger={shake}>
         <View style={[s.field, tone != null && (isHud || isStadium ? { borderColor: tone, borderWidth: 2 } : { borderColor: tone, borderBottomWidth: 2 })]}>
           <Input
+            ref={inputRef}
             value={value}
             onChangeText={onChange}
             onFocus={() => setFocused(true)}
             onBlur={() => setFocused(false)}
             keyboardType="decimal-pad"
+            returnKeyType={returnKeyType}
+            submitBehavior={submitBehavior}
+            onSubmitEditing={onSubmitEditing}
             placeholder="—"
             accessibilityLabel={label}
             style={s.numberInput}

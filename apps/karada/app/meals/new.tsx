@@ -1,8 +1,8 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, StyleSheet, Switch, View } from 'react-native';
+import { Ref, useRef, useState } from 'react';
+import { Pressable, ReturnKeyTypeOptions, StyleSheet, Switch, View } from 'react-native';
 import { Icon } from '@/components/Icon';
-import { RoomInput } from '@/components/Input';
+import { InputRef, InputSubmitBehavior, RoomInput } from '@/components/Input';
 import { Screen } from '@/components/Screen';
 import { ErrorText, T } from '@/components/Text';
 import { ADD_ROW, Button, Card, Chip, Header, IconButton, RULED, Segmented } from '@/components/ui';
@@ -30,6 +30,12 @@ export default function NewMealScreen() {
   const [asTemplate, setAsTemplate] = useState(false);
   const [templateName, setTemplateName] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const fieldRefs = useRef<Map<string, InputRef>>(new Map());
+  const bindRef = (key: string) => (el: InputRef | null) => {
+    if (el) fieldRefs.current.set(key, el);
+    else fieldRefs.current.delete(key);
+  };
+  const focusField = (key: string) => () => fieldRefs.current.get(key)?.focus();
   // 品目の欄（脂質・炭水化物、kcal と PFC だけのときの名前も）か、いつものの名前を変えていたら、戻る前に確かめる
   const dirty = newMealDirty(items, emptyItem(numbers), asTemplate ? templateName : '');
   const { dialog, allowLeave } = useConfirmDiscard(dirty, '入力した食事は記録されません。');
@@ -75,7 +81,8 @@ export default function NewMealScreen() {
           <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 10 }}>
             <Field label={numbers ? '名前（例：ラーメン屋の定食）' : '品名'} style={{ flex: 1 }}>
               <RoomInput value={item.name} onChangeText={(t) => set(n, { name: t })} placeholder={numbers ? '' : '例：白米'} placeholderTextColor={colors.sub}
-                accessibilityLabel={`品目${n + 1}の品名`} style={s.text} maxLength={200} />
+                accessibilityLabel={`品目${n + 1}の品名`} style={s.text} maxLength={200}
+                returnKeyType="next" submitBehavior="submit" onSubmitEditing={focusField(numbers ? `${n}:kcal` : `${n}:amount`)} />
             </Field>
             {items.length > 1 && (
               <IconButton name="trash" label={`品目${n + 1}を外す`} bg={colors.input} color={colors.sub} onPress={() => setItems((xs) => xs.filter((_, i) => i !== n))} />
@@ -84,7 +91,9 @@ export default function NewMealScreen() {
           {!numbers && (
             <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-end' }}>
               <Field label="量" style={{ flex: 1 }}>
-                <RoomInput value={item.amount} onChangeText={(t) => set(n, { amount: t })} keyboardType="decimal-pad" accessibilityLabel={`品目${n + 1}の量`} style={s.num} />
+                <RoomInput ref={bindRef(`${n}:amount`)} value={item.amount} onChangeText={(t) => set(n, { amount: t })} keyboardType="decimal-pad"
+                  accessibilityLabel={`品目${n + 1}の量`} style={s.num}
+                  returnKeyType="next" submitBehavior="submit" onSubmitEditing={focusField(`${n}:kcal`)} />
               </Field>
               <View style={{ flex: 2 }}>
                 <Segmented options={UNITS.map((u) => ({ key: u, label: u }))} value={item.unit} onChange={(u: Unit) => set(n, { unit: u })} />
@@ -92,12 +101,16 @@ export default function NewMealScreen() {
             </View>
           )}
           <View style={{ flexDirection: 'row', gap: 10 }}>
-            <NumField label="エネルギー" unit="kcal" value={item.kcal} onChange={(t) => set(n, { kcal: t })} a11y={`品目${n + 1}のエネルギー`} />
+            <NumField label="エネルギー" unit="kcal" value={item.kcal} onChange={(t) => set(n, { kcal: t })} a11y={`品目${n + 1}のエネルギー`}
+              inputRef={bindRef(`${n}:kcal`)} returnKeyType="next" submitBehavior="submit" onSubmitEditing={focusField(`${n}:p`)} />
           </View>
           <View style={{ flexDirection: 'row', gap: 10 }}>
-            <NumField label="P たんぱく質" unit="g" value={item.protein_g} onChange={(t) => set(n, { protein_g: t })} a11y={`品目${n + 1}のたんぱく質`} />
-            <NumField label="F 脂質" unit="g" value={item.fat_g} onChange={(t) => set(n, { fat_g: t })} a11y={`品目${n + 1}の脂質`} />
-            <NumField label="C 炭水化物" unit="g" value={item.carbs_g} onChange={(t) => set(n, { carbs_g: t })} a11y={`品目${n + 1}の炭水化物`} />
+            <NumField label="P たんぱく質" unit="g" value={item.protein_g} onChange={(t) => set(n, { protein_g: t })} a11y={`品目${n + 1}のたんぱく質`}
+              inputRef={bindRef(`${n}:p`)} returnKeyType="next" submitBehavior="submit" onSubmitEditing={focusField(`${n}:f`)} />
+            <NumField label="F 脂質" unit="g" value={item.fat_g} onChange={(t) => set(n, { fat_g: t })} a11y={`品目${n + 1}の脂質`}
+              inputRef={bindRef(`${n}:f`)} returnKeyType="next" submitBehavior="submit" onSubmitEditing={focusField(`${n}:c`)} />
+            <NumField label="C 炭水化物" unit="g" value={item.carbs_g} onChange={(t) => set(n, { carbs_g: t })} a11y={`品目${n + 1}の炭水化物`}
+              inputRef={bindRef(`${n}:c`)} returnKeyType="done" />
           </View>
         </Card>
       ))}
@@ -155,11 +168,15 @@ function Field({ label, children, style }: { label: string; children: React.Reac
   );
 }
 
-function NumField({ label, unit, value, onChange, a11y }: { label: string; unit: string; value: string; onChange: (t: string) => void; a11y: string }) {
+function NumField({ label, unit, value, onChange, a11y, inputRef, returnKeyType, submitBehavior, onSubmitEditing }: {
+  label: string; unit: string; value: string; onChange: (t: string) => void; a11y: string;
+  inputRef?: Ref<InputRef>; returnKeyType?: ReturnKeyTypeOptions; submitBehavior?: InputSubmitBehavior; onSubmitEditing?: () => void;
+}) {
   return (
     <Field label={label} style={{ flex: 1 }}>
-      <RoomInput box={[s.box, { flexDirection: 'row', alignItems: 'center', paddingRight: 8 }]} after={<T size={11} color={colors.sub}>{unit}</T>}
+      <RoomInput ref={inputRef} box={[s.box, { flexDirection: 'row', alignItems: 'center', paddingRight: 8 }]} after={<T size={11} color={colors.sub}>{unit}</T>}
         value={value} onChangeText={onChange} keyboardType="decimal-pad" accessibilityLabel={a11y} placeholder="0" placeholderTextColor={colors.sub}
+        returnKeyType={returnKeyType} submitBehavior={submitBehavior} onSubmitEditing={onSubmitEditing}
         style={[s.num, { flex: 1, minWidth: 0, backgroundColor: 'transparent' }, RULED && { borderBottomWidth: 0 }]} />
     </Field>
   );

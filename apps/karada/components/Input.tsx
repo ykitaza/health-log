@@ -12,6 +12,9 @@ export const INPUT_BASE: TextStyle = { includeFontPadding: false, textAlignVerti
 
 const SCALE = { scale: WEB_FONT_SCALE, jaFamilies: [] };
 
+export type InputRef = ComponentRef<typeof TextInput>;
+export type InputSubmitBehavior = ComponentProps<typeof TextInput>['submitBehavior'];
+
 /**
  * アプリの入力欄。TextInput はこれを通して使う（画面ごとの style は INPUT_BASE の上に重ねる）。ヒントの色は theme の placeholderColor。
  * web の E2E で端末の文字の大きさをまねるときだけ、文字を大きくする（lib/textSize の WEB_FONT_SCALE。ふだんは何もしない）
@@ -30,13 +33,18 @@ export const INPUT_ROOM = { paddingVertical: (MIN_TOUCH - ROOM_INPUT_HEIGHT) / 2
  * 外側の広げた所を押しても欄を選ぶ。外側は読み上げ・キーボードの止まる所にしない（欄だけが止まる）。
  * box を渡すと、欄と after（単位の文字など）を囲む箱ごと広げる。room は外側の style（行の中の flex など）
  */
-export function RoomInput({ box, after, room, ...input }: ComponentProps<typeof TextInput> & {
+export function RoomInput({ box, after, room, ref: outerRef, ...input }: ComponentProps<typeof TextInput> & {
   box?: StyleProp<ViewStyle>; after?: ReactNode; room?: StyleProp<ViewStyle>;
 }) {
-  const ref = useRef<ComponentRef<typeof TextInput>>(null);
-  const field = <Input ref={ref} {...input} />;
+  const innerRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const setRef = (node: ComponentRef<typeof TextInput> | null) => {
+    innerRef.current = node;
+    if (typeof outerRef === 'function') outerRef(node);
+    else if (outerRef && 'current' in outerRef) outerRef.current = node;
+  };
+  const field = <Input ref={setRef} {...input} />;
   return (
-    <Pressable onPress={() => ref.current?.focus()} accessible={false} focusable={false} tabIndex={-1} style={[INPUT_ROOM, room]}>
+    <Pressable onPress={() => innerRef.current?.focus()} accessible={false} focusable={false} tabIndex={-1} style={[INPUT_ROOM, room]}>
       {box != null || after != null ? <View style={box}>{field}{after}</View> : field}
     </Pressable>
   );
