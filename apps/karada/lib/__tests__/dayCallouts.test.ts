@@ -107,9 +107,10 @@ describe('札の文字と読み上げ', () => {
     expect([exerciseNumber(1), exerciseNumber(12)]).toEqual(['EX-01', 'EX-12']);
   });
 
-  test('セットはいちばん重いセット。回数だけなら回数、回数がなければセット数', () => {
+  test('セットはいちばん重いセット。回数だけなら回数、自重の負荷があれば重さ×回数、回数がなければセット数', () => {
     expect(calloutSet([{ weightKg: 70, reps: 10 }, { weightKg: 80, reps: 8 }, { weightKg: 80, reps: 6 }], 'kg')).toBe('80kg × 8');
     expect(calloutSet([{ weightKg: null, reps: 12 }, { weightKg: null, reps: 15 }], 'kg')).toBe('15回');
+    expect(calloutSet([{ weightKg: null, reps: 10, bodyweightLoadKg: 70 }, { weightKg: null, reps: 12, bodyweightLoadKg: 70 }], 'kg')).toBe('70kg × 12');
     expect(calloutSet([{ weightKg: 100, reps: 5 }], 'lb')).toBe('220.46lb × 5');
     expect(calloutSet([{ weightKg: null, reps: null }, { weightKg: null, reps: null }], 'kg')).toBe('2セット');
   });

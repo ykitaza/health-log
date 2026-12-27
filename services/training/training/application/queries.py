@@ -149,7 +149,7 @@ class TrainingQueries:
 
     async def personal_bests_before(self, subject: str, day: str) -> dict[str, calculations.PersonalBest]:
         """その日より前の、種目ごとの自己ベスト（その日の記録が自己ベストを超えたかを見るため）。"""
-        return calculations.personal_bests(await self.repository.set_rows(TraineeId(subject)), before_date=day)
+        return calculations.personal_bests(await self.set_rows(subject), before_date=day)
 
     async def weekly_review(self, subject: str, today: str, weeks: int = 8) -> WeeklyTrainingReview:
         rows = await self.set_rows(subject)
@@ -238,7 +238,7 @@ class TrainingQueries:
         days = await self.daily_body(subject)
         weights = [(d.date, d.weight_kg) for d in days if d.weight_kg is not None]
         fats = [(d.date, d.body_fat_pct) for d in days if d.body_fat_pct is not None]
-        rows = await self.repository.set_rows(TraineeId(subject))
+        rows = bodyweight.with_bodyweight(await self.repository.set_rows(TraineeId(subject)), weights)
         roles = big3.assignments((await self.catalog(subject)).exercises)
         out = {}
         for pp in normal:

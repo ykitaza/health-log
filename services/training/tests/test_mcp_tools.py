@@ -181,26 +181,58 @@ def test_一覧と週のふり返り(call):
     assert later["days_since_last_training"] == 3
 
 
-def test_自重の種目は_体重_割合_回数で総負荷量に入る_体重がなければ入れずに知らせる(call):
+def test_自重の種目は_直近体重_割合で重量を記録し_推定1RMや自己ベストも出る_体重がなければ入れずに知らせる(call, engine):
     pullups = {"exercise": "懸垂", "sets": [{"reps": 10}, {"reps": 8}]}
     first = call("record_workout", exercises=[pullups, bench((80, 8))], day="2026-11-01")  # 先週の日曜
     assert (first["total_volume"], first["bodyweight_kg"]) == (640, None)  # 体重の記録がない
     assert "2セット" in first["note"] and first["entries"][0]["sets"][0]["volume"] == 0
+    assert first["entries"][0]["sets"][0]["weight_kg"] is None and first["entries"][0]["max_estimated_1rm"] is None
+    # 後から体重を記録すると、過去の weight_kg=None レコードにもフォールバックで重量・負荷量・推定1RM・自己ベストが出る
     call("record_body", day="2026-10-20", weight_kg=70)  # 30日以内のいちばん近い前の日の体重を使う
     day = call("get_workout", day="2026-11-01")
     assert (day["bodyweight_kg"], day["total_volume"], "note" in day) == (70, 70 * 18 + 640, False)
-    assert day["entries"][0]["sets"][0]["volume"] == 700 and day["entries"][0]["max_estimated_1rm"] is None
+    assert day["entries"][0]["sets"][0]["weight_kg"] == 70.0
+    assert day["entries"][0]["sets"][0]["volume"] == 700
+    assert day["entries"][0]["max_estimated_1rm"] == 93.3  # 70 × (1 + 10/30)
+    # 体重がある状態で記録すると、weight_kg が記録（同期イベント）に永続化され、自己ベスト更新も判定される
     call("record_body", day="2026-11-08", weight_kg=72)
-    call("record_workout", exercises=[{"exercise": "クランチ", "sets": [{"reps": 20}]}])  # 初期の割合 0.3
+    crunch_day = call("record_workout", exercises=[{"exercise": "クランチ", "sets": [{"reps": 20}]}])  # 72 × 0.3 = 21.6kg
+    assert crunch_day["entries"][0]["sets"][0]["weight_kg"] == 21.6
+    assert crunch_day["entries"][0]["max_estimated_1rm"] == 36.0  # 21.6 × (1 + 20/30)
+    entries, _, _ = engine.pull("alice", 0, 100, {"workout_set"})
+    assert entries[-1].change.fields["weight_kg"] == 21.6
     review = call("weekly_training_review")
     assert review["total_volume"] == 432 and review["last_week"]["total_volume"] == 70 * 18 + 640
     listed = call("list_workouts", start="2026-11-01", end="2026-11-08")["workouts"]
     assert [w["total_volume"] for w in listed] == [70 * 18 + 640, 432]
+    # 11/8 に懸垂を 10 回記録（体重 72kg > 11/1 の 70kg）→ 自己ベスト更新（new_personal_best=True）
+    pr_day = call("record_workout", exercises=[{"exercise": "懸垂", "sets": [{"reps": 10}]}])
+    pullup_entry = next(e for e in pr_day["entries"] if e["exercise"] == "懸垂")
+    assert pullup_entry["sets"][0]["weight_kg"] == 72.0 and pullup_entry["new_personal_best"] is True
     history = call("exercise_history", exercise="懸垂")
-    assert (history["bodyweight_ratio"], history["days"][0]["volume"], history["personal_best"]) == (1, 1260, None)
+    assert (history["bodyweight_ratio"], history["days"][0]["volume"], history["days"][0]["max_estimated_1rm"]) == (1, 1260, 93.3)
+    assert history["personal_best"] == {"date": "2026-11-08", "weight_kg": 72.0, "reps": 10, "estimated_1rm": 96.0}
 
 
-def test_種目の割合を足すときに決め_変えると過去の記録も新しい割合で出る(call, engine):
+def test_自重の保存済みセットの編集と日移動(call):
+    call("record_body", day="2026-11-01", weight_kg=70)
+    call("record_body", day="2026-11-08", weight_kg=72)
+    w = call("record_workout", day="2026-11-08", exercises=[{"exercise": "懸垂", "sets": [{"reps": 10}]}])
+    set_id = w["entries"][0]["sets"][0]["set_id"]
+    assert w["entries"][0]["sets"][0]["weight_kg"] == 72.0
+    # 回数やメモの編集では保存済み重量を維持し、エラーにならない
+    updated = call("update_workout", day="2026-11-08", change_sets=[{"set_id": set_id, "reps": 12, "memo": "余裕"}])
+    assert (updated["entries"][0]["sets"][0]["weight_kg"], updated["entries"][0]["sets"][0]["reps"],
+            updated["entries"][0]["sets"][0]["memo"]) == (72.0, 12, "余裕")
+    # 明示的な weight_kg の変更は引き続き断る
+    with pytest.raises(ToolError, match="重量は入れないでください"):
+        call("update_workout", day="2026-11-08", change_sets=[{"set_id": set_id, "weight_kg": 80}])
+    # 別の日に移すと、移動先の日の体重で重量を再計算する
+    moved = call("update_workout", day="2026-11-08", move_to="2026-11-01")
+    assert moved["entries"][0]["sets"][0]["weight_kg"] == 70.0
+
+
+def test_種目の割合を足すときに決め_変えると新規記録や重量未保存の過去記録に反映される(call, engine):
     added = call("add_exercise", name="膝つき腕立て", body_part="胸", record_type="reps_only")
     assert added["bodyweight_ratio"] == 0.5  # 省くと名前から決める
     plank = call("add_exercise", name="プランク", body_part="腹筋", record_type="reps_only")
@@ -212,19 +244,29 @@ def test_種目の割合を足すときに決め_変えると過去の記録も�
         call("add_exercise", name="ケトルベルスイング", body_part="脚", bodyweight_ratio=0.5)
     with pytest.raises(ToolError):
         call("add_exercise", name="片手懸垂", body_part="背中", record_type="reps_only", bodyweight_ratio=1.5)
-    call("record_body", weight_kg=60)
-    call("record_workout", exercises=[{"exercise": "膝つき腕立て", "sets": [{"reps": 10}]},
-                                      {"exercise": "プランク", "sets": [{"reps": 60}]}])
-    assert call("get_workout")["total_volume"] == 300
+    # 体重未登録の過去記録（weight_kg=None）は、割合変更がフォールバック計算に反映される
+    call("record_workout", day="2026-11-01", exercises=[{"exercise": "膝つき腕立て", "sets": [{"reps": 10}]}])
+    call("record_body", day="2026-11-01", weight_kg=60)
+    assert call("get_workout", day="2026-11-01")["total_volume"] == 300
+    # 体重登録済みの記録は、記録時の重量（60 × 0.5 = 30.0kg）がセットに保存される。プランク（割合0）は重量なし
+    today_w = call("record_workout", exercises=[{"exercise": "膝つき腕立て", "sets": [{"reps": 10}]},
+                                                {"exercise": "プランク", "sets": [{"reps": 60}]}])
+    assert today_w["entries"][0]["sets"][0]["weight_kg"] == 30.0
+    assert today_w["entries"][1]["sets"][0]["weight_kg"] is None
+    assert today_w["total_volume"] == 300
     assert call("update_exercise", exercise="膝つき腕立て", bodyweight_ratio=0.4)["bodyweight_ratio"] == 0.4
-    assert call("get_workout")["total_volume"] == 240
+    # 重量未保存だった 11/1 は新しい割合 0.4 で再計算（240）、保存済みの 11/8 は記録時の重量 30.0kg（300）を維持
+    assert call("get_workout", day="2026-11-01")["total_volume"] == 240
+    assert call("get_workout")["total_volume"] == 300
+    # 新しく記録すると新しい割合 0.4（60 × 0.4 = 24.0kg）で保存される
+    added_set = call("record_workout", day="2026-11-07", exercises=[{"exercise": "膝つき腕立て", "sets": [{"reps": 10}]}])
+    assert added_set["entries"][0]["sets"][0]["weight_kg"] == 24.0
     entries, _, _ = engine.pull("alice", 0, 100, {"exercise"})
     assert [e.change.fields.get("bodyweight_ratio") for e in entries] == [0.5, 0, 0.9, 0.4]  # アプリにも降りる
     # 初期の種目は割合を持たず、名前から決める。変えたときだけ送る
     call("update_exercise", exercise="懸垂", name="チンニング")
     entries, _, _ = engine.pull("alice", 0, 100, {"exercise"})
     assert entries[-1].change.fields == {"name": "チンニング"}
-    assert call("get_workout")["total_volume"] == 240
 
 
 def test_期間がおかしければ断る(call):

@@ -772,3 +772,76 @@ describe('種目の主・補助の筋肉（#376）', () => {
     expect((await r.workouts.allSetRows()).map((x) => x.muscles)).toEqual([{ primary: ['chest'], secondary: [] }]);
   });
 });
+
+describe('自重トレ（reps_only）の重量算出・保存・編集・コピー・CSV', () => {
+  const PUSHUP = SEED_EXERCISES.find((e) => e.name === '腕立て伏せ')!.id; // 割合 0.65
+  const PULLUP = SEED_EXERCISES.find((e) => e.name === '懸垂')!.id; // 割合 1.0
+  const ABS = SEED_BODY_PARTS.find((p) => p.name === '腹筋')!.id;
+
+  test('直近体重 × 割合（0.1kg 丸め）を workout_sets.weight_kg に保存する。割合 0 や体重なしは null', async () => {
+    const { db, r } = await setup();
+    const plank = await r.catalog.createExercise({ name: 'プランク', bodyPartId: ABS, recordType: 'reps_only' });
+    // 体重がない日は null のまま保存
+    await r.workouts.saveEntry({ date: '2026-10-01', exerciseId: PUSHUP, sets: [{ weightKg: null, reps: 20, memo: '', done: true }] });
+    const rawNoBody = db.raw.prepare('SELECT weight_kg FROM workout_sets').all() as { weight_kg: number | null }[];
+    expect(rawNoBody).toEqual([{ weight_kg: null }]);
+
+    // 体重 71.2kg を記録 → 腕立て伏せ（65%）= 46.28 → 46.3kg、プランク（0%）= null
+    await r.body.saveManual('2026-11-01', { weightKg: 71.2 });
+    await r.workouts.saveEntry({
+      date: '2026-11-08', exerciseId: PUSHUP,
+      sets: [{ weightKg: null, reps: 20, memo: '', done: true }, { weightKg: null, reps: 15, memo: '', done: true }],
+    });
+    await r.workouts.saveEntry({ date: '2026-11-08', exerciseId: plank, sets: [{ weightKg: null, reps: 60, memo: '', done: true }] });
+    const day = await r.workouts.getDay('2026-11-08');
+    expect(day[0].sets.map((s) => s.weightKg)).toEqual([46.3, 46.3]);
+    expect(day[1].sets.map((s) => s.weightKg)).toEqual([null]);
+  });
+
+  test('既存の自重記録を編集するとき：保存済みの weight_kg は維持し、null だったセットは補完、追加セットはその日の体重を使う', async () => {
+    const { r } = await setup();
+    // 体重未登録で作成 → weight_kg = null
+    const id1 = await r.workouts.saveEntry({ date: '2026-11-01', exerciseId: PULLUP, sets: [{ weightKg: null, reps: 8, memo: '', done: true }] });
+    expect((await r.workouts.getEntry(id1))!.sets[0].weightKg).toBeNull();
+    // 体重 70kg を登録して編集 → 既存の null が 70kg で補完される
+    await r.body.saveManual('2026-11-01', { weightKg: 70 });
+    const s1 = (await r.workouts.getEntry(id1))!.sets[0];
+    await r.workouts.saveEntry({ id: id1, date: '2026-11-01', exerciseId: PULLUP, sets: [{ id: s1.id, weightKg: null, reps: 10, memo: '更新', done: true }] });
+    expect((await r.workouts.getEntry(id1))!.sets[0].weightKg).toBe(70);
+
+    // 体重を 75kg に変えてから再編集＋新規セット追加 → 既存セットは保存済み 70kg を維持、新規セットは 75kg
+    await r.body.saveManual('2026-11-01', { weightKg: 75 });
+    const existing = (await r.workouts.getEntry(id1))!.sets[0];
+    await r.workouts.saveEntry({
+      id: id1, date: '2026-11-01', exerciseId: PULLUP,
+      sets: [
+        { id: existing.id, weightKg: existing.weightKg, reps: 11, memo: '再更新', done: true },
+        { weightKg: null, reps: 8, memo: '追加', done: true },
+      ],
+    });
+    expect((await r.workouts.getEntry(id1))!.sets.map((s) => [s.weightKg, s.reps])).toEqual([[70, 11], [75, 8]]);
+  });
+
+  test('copyDay（同じメニューで始める）は自重種目をコピー先の日の体重で再計算し、exportRows は過去 null 分も補完する', async () => {
+    const { db, r } = await setup();
+    await r.body.saveManual('2026-11-01', { weightKg: 72 });
+    await r.workouts.saveEntry({ date: '2026-11-01', exerciseId: BENCH, sets: [{ weightKg: 80, reps: 8, memo: '', done: true }] });
+    await r.workouts.saveEntry({ date: '2026-11-01', exerciseId: PULLUP, sets: [{ weightKg: null, reps: 10, memo: '', done: true }] });
+    // 11/8 は体重が 70kg に減少
+    await r.body.saveManual('2026-11-08', { weightKg: 70 });
+    await r.workouts.copyDay('2026-11-01', '2026-11-08');
+    const copied = await r.workouts.getDay('2026-11-08');
+    expect(copied.map((e) => [e.exerciseName, e.sets.map((s) => [s.weightKg, s.reps])])).toEqual([
+      ['ベンチプレス', [[80, 8]]],
+      ['懸垂', [[70, 10]]],
+    ]);
+
+    // 過去の weight_kg = null の自重レコードを直接挿入して exportRows のフォールバックを確かめる
+    const legacyEntry = await r.workouts.saveEntry({ date: '2026-11-05', exerciseId: PUSHUP, sets: [{ weightKg: null, reps: 20, memo: '', done: true }] });
+    db.raw.prepare('UPDATE workout_sets SET weight_kg = NULL WHERE entry_id = ?').run(legacyEntry);
+    const exported = await r.workouts.exportRows();
+    const pushupRow = exported.find((x) => x.date === '2026-11-05' && x.exercise === '腕立て伏せ')!;
+    // 11/5 時点の直近体重 72kg × 0.65 = 46.8kg
+    expect(pushupRow.weight_kg).toBe(46.8);
+  });
+});

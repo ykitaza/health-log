@@ -32,6 +32,17 @@ def week_start(day: str) -> str:
 # --- 1セット ---
 
 
+def effective_weight_kg(weight_kg: float | None, bodyweight_load_kg: float | None = None) -> float | None:
+    """1セットの有効な重量（kg）。保存済みの weight_kg を優先し、None の過去自重レコードは bodyweight_load_kg（> 0）で補う。"""
+    if weight_kg is not None:
+        return weight_kg
+    return bodyweight_load_kg if bodyweight_load_kg is not None and bodyweight_load_kg > 0 else None
+
+
+def row_weight_kg(r: SetRow) -> float | None:
+    return effective_weight_kg(r.weight_kg, r.bodyweight_load_kg)
+
+
 def estimated_1rm(weight_kg: float | None, reps: int | None) -> float:
     """推定1RM。1回なら重量そのもの、2回以上は Epley 式：重量 ×（1 ＋ 回数 ÷ 30）。"""
     if weight_kg is None or reps is None or weight_kg <= 0 or reps <= 0:
@@ -42,9 +53,9 @@ def estimated_1rm(weight_kg: float | None, reps: int | None) -> float:
 
 
 def set_volume(weight_kg: float | None, reps: int | None, bodyweight_load_kg: float | None = None) -> float:
-    """負荷量（重量 × 回数）。回数だけの種目は、自重の負荷（体重 × 割合。training.domain.bodyweight）× 回数。
-    自重の負荷がなければ（体重の記録がない）0。"""
-    load = weight_kg if weight_kg is not None else bodyweight_load_kg
+    """負荷量（重量 × 回数）。回数だけの種目は、保存済み重量または自重の負荷（体重 × 割合。training.domain.bodyweight）× 回数。
+    重量がなければ 0。"""
+    load = effective_weight_kg(weight_kg, bodyweight_load_kg)
     if load is None or reps is None or load <= 0 or reps <= 0:
         return 0
     return load * reps
@@ -65,7 +76,7 @@ def best_set(sets: list[SetRow]) -> tuple[SetRow, float] | None:
     """推定1RM が最も大きいセットと、その推定1RM。"""
     best: tuple[SetRow, float] | None = None
     for s in sets:
-        e1rm = estimated_1rm(s.weight_kg, s.reps)
+        e1rm = estimated_1rm(row_weight_kg(s), s.reps)
         if e1rm > 0 and (best is None or e1rm > best[1]):
             best = (s, e1rm)
     return best
@@ -78,7 +89,7 @@ def top_set(sets: list[SetRow]) -> SetRow | None:
         if top is None:
             top = s
             continue
-        w, tw = s.weight_kg or 0, top.weight_kg or 0
+        w, tw = row_weight_kg(s) or 0, row_weight_kg(top) or 0
         if w > tw or (w == tw and (s.reps or 0) > (top.reps or 0)):
             top = s
     return top
@@ -167,7 +178,7 @@ def exercise_daily_series(rows: list[SetRow], exercise_id: str) -> list[DailyPoi
             continue
         p = points.setdefault(r.date, [0, 0])
         p[0] += row_volume(r)
-        p[1] = max(p[1], estimated_1rm(r.weight_kg, r.reps))
+        p[1] = max(p[1], estimated_1rm(row_weight_kg(r), r.reps))
     return [DailyPoint(d, v, m) for d, (v, m) in sorted(points.items())]
 
 
@@ -186,12 +197,13 @@ def personal_bests(rows: list[SetRow], before_date: str | None = None) -> dict[s
     for r in rows:
         if before_date and r.date >= before_date:
             continue
-        e1rm = estimated_1rm(r.weight_kg, r.reps)
+        w = row_weight_kg(r)
+        e1rm = estimated_1rm(w, r.reps)
         if e1rm <= 0:
             continue
         cur = found.get(r.exercise_id)
         if cur is None or e1rm > cur.e1rm:
-            found[r.exercise_id] = PersonalBest(r.exercise_id, e1rm, r.weight_kg, r.reps, r.date)
+            found[r.exercise_id] = PersonalBest(r.exercise_id, e1rm, w, r.reps, r.date)
     return found
 
 

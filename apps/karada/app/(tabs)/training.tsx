@@ -31,8 +31,8 @@ export default function TrainingScreen() {
   const params = useLocalSearchParams<{ view?: string; date?: string; entry?: string; focus?: string; exercise?: string }>();
   const [view, setView] = useState<Pane>(paneOf(params.view) ?? 'record');
   const [date, setDate] = useState(todayKey);
-  // 日をまたいだら、今日を見ていたなら新しい今日へ移す（前の日に記録を足さないように）
-  const today = useToday((next, prev) => setDate((d) => (d === prev ? next : d)));
+  // 日をまたいだら、過去の日を見ていた場合も含めて新しい今日へ移す（前の日に誤って記録を足さないように）
+  const today = useToday((next) => setDate(next));
   const [picking, setPicking] = useState(false);
   // 推移で見せるグラフ・種目（ホームから来たときだけ）。記録で見せる種目のカード（ホームの種目の札から）。n は来るたびに変える（同じ所へもう一度スクロールする）
   const [trendFocus, setTrendFocus] = useState<TrendFocus | null>(null);

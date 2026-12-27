@@ -1,7 +1,7 @@
 // 記録の画面の、鍛えた部位の図に付ける札（種目ごとの注釈）。種目 → 部位 → 図の向きと点、札の並べ方
 import { formatSetShort } from './format';
 import { FIGURE_PIECES, Muscle, MuscleView, pairFigureFor, Point } from './muscleFigure';
-import { SetValues, topSet } from './training';
+import { effectiveWeightKg, SetValues, topSet } from './training';
 import type { WeightUnit } from './units';
 
 /** 種目の番号（種目のカードの左の番号と同じ。英字の小さな見出しの決まりで「EX-01」） */
@@ -113,7 +113,7 @@ export function layoutCallouts(items: CalloutInput[], o: CalloutOptions): Callou
 /** 札のセット：いちばん重いセット（「80kg × 8」。回数だけなら「12回」）。回数のないときはセット数（「3セット」） */
 export function calloutSet(sets: SetValues[], unit: WeightUnit): string {
   const top = topSet(sets);
-  return top?.reps != null ? formatSetShort(top.weightKg, top.reps, unit) : `${sets.length}セット`;
+  return top?.reps != null ? formatSetShort(effectiveWeightKg(top), top.reps, unit) : `${sets.length}セット`;
 }
 
 /** 図の読み上げ：「鍛えた部位の図。1 ベンチプレス 胸、2 懸垂 背中」（部位が空なら名前だけ。種目がなければ title だけ） */

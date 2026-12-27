@@ -3,7 +3,7 @@
 import { addDays, DateKey, weekStart } from './date';
 import { LONG_SLEEP_MIN } from './health';
 import type { DaySummary, DayType } from './meals';
-import { estimated1RM, personalBests, setVolume, TrainingSetRow } from './training';
+import { effectiveWeightKg, estimated1RM, personalBests, setVolume, TrainingSetRow } from './training';
 
 /** 設定の選択肢（設定の画面のチップと、読むときの確かめに使う）。0 は「切」 */
 export const WEEKLY_TRAINING_OPTIONS = [2, 3, 4, 5, 6] as const;
@@ -198,7 +198,7 @@ export function dailyAchievement(input: {
   const today = input.sets.filter((r) => r.date === date);
   const before = personalBests(input.sets, date);
   const best = new Map<string, number>();
-  for (const r of today) best.set(r.exerciseId, Math.max(best.get(r.exerciseId) ?? 0, estimated1RM(r.weightKg, r.reps)));
+  for (const r of today) best.set(r.exerciseId, Math.max(best.get(r.exerciseId) ?? 0, estimated1RM(effectiveWeightKg(r), r.reps)));
   const personalBestExerciseIds = [...best].filter(([id, e1rm]) => {
     const prev = before.get(id);
     return prev != null && e1rm > prev.e1rm + 1e-9;

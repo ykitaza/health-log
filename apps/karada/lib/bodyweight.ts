@@ -1,10 +1,12 @@
-// 自重の種目（回数だけ）の負荷量。サーバー（services/training/training/domain/bodyweight.py）と同じ結果になるようにする
+// 自重の種目（回数だけ）の重量・負荷量。サーバー（services/training/training/domain/bodyweight.py）と同じ結果になるようにする
 // （testdata/training/bodyweight.json で確かめる）。
 //
-// 自重の負荷量 ＝ その日の体重 × 種目の割合（体重に対する割合、0〜1）× 回数（セットごと）。
-// 体重は、その日の体重。なければ、その前のいちばん近い日の体重（30日以内）。それもなければ入れない。
+// 自重の重量 ＝ その日の体重 × 種目の割合（体重に対する割合、0〜1）を小数第1位（0.1kg）に丸めた値（.5 は上げる）。
+// 体重は、その日の体重。なければ、その前のいちばん近い日の体重（30日以内）。それもなければ null。
+// 割合が 0（プランクなど）や、丸めた結果が 0 以下になる場合は null（重量を入れない）。
 // 割合は種目ごとに持つ。持っていない種目（同期で割合が届いていない種目など）は、名前から決める。
-// 推定1RM は今までどおり重量のあるセットだけで出す（自重の種目は出さない）。
+// 記録時に算出した重量を workout_sets.weight_kg に保存し、過去の weight_kg = null の記録にも同じ式でフォールバックすることで、
+// 負荷量・推定1RM・自己ベスト・推移などすべて重量×回数の種目と同様に扱える。
 import { addDays, DateKey, daysBetween } from './date';
 import type { RecordType } from './sets';
 import type { TrainingSetRow } from './training';
@@ -54,6 +56,16 @@ export function ratioOf(e: { recordType: RecordType; name: string; bodyweightRat
   return e.bodyweightRatio ?? defaultRatio(e.name);
 }
 
+/**
+ * 体重と割合から、自重トレの1セット分の重量（kg）を出す（小数第1位に丸める。.5 は上げる）。
+ * 体重がない、割合がない・0 以下、または丸めた結果が 0 以下なら null（workout_sets.weight_kg > 0 を満たす値だけ返す）
+ */
+export function bodyweightWeightKg(bodyWeightKg: number | null, ratio: number | null): number | null {
+  if (bodyWeightKg == null || ratio == null || bodyWeightKg <= 0 || ratio <= 0) return null;
+  const w = Math.floor(bodyWeightKg * ratio * 10 + 0.5) / 10;
+  return w > 0 ? w : null;
+}
+
 /** その日の体重。なければ、その前のいちばん近い日の体重（30日以内）。weights は日ごとの体重（日付の順でなくてよい） */
 export function weightOn(weights: { date: DateKey; weightKg: number }[], date: DateKey): number | null {
   let best: { date: DateKey; weightKg: number } | null = null;
@@ -63,12 +75,12 @@ export function weightOn(weights: { date: DateKey; weightKg: number }[], date: D
   return best ? best.weightKg : null;
 }
 
-/** 回数だけのセット（割合のある行）に、自重の負荷（体重 × 割合）を入れる。体重がなければ null */
+/** 回数だけのセット（weightKg が未保存で割合のある行）に、自重の負荷（体重 × 割合、0.1kg 丸め）を入れる。体重がない・割合 0 なら null */
 export function withBodyweight<T extends TrainingSetRow>(rows: T[], weights: { date: DateKey; weightKg: number }[]): T[] {
   return rows.map((r) => {
     if (r.weightKg != null || r.bodyweightRatio == null) return r;
     const kg = weightOn(weights, r.date);
-    return { ...r, bodyweightLoadKg: kg == null ? null : kg * r.bodyweightRatio };
+    return { ...r, bodyweightLoadKg: bodyweightWeightKg(kg, r.bodyweightRatio) };
   });
 }
 

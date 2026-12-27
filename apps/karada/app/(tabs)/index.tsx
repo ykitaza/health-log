@@ -37,8 +37,8 @@ import { colors, isHud, isStadium, lbl, size, space } from '@/theme';
  * レポートのカード（最新のレポート・お知らせ・今週やること）。集計は lib/homeHud.ts と lib/homeHero.ts
  */
 export default function HomeScreen() {
-  // 開いたまま日をまたいでも、前の日を「今日」として出さない（前の日に記録を足してしまうため）
-  const today = useToday();
+  // 開いたまま日をまたいだら、LOG で選んでいた過去の日も解除して新しい今日へ戻す（前の日に誤って記録を足さないように）
+  const today = useToday(() => setPicked(null));
   // LOG で選んだ日（過去の日の記録を足す・体調を見る）。null なら今日。未来の日は選べない
   const [picked, setPicked] = useState<DateKey | null>(null);
   const selected = pickedDayOrToday(picked, today);

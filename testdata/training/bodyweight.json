@@ -1,5 +1,5 @@
 {
-  "description": "自重の種目（回数だけ）の負荷量：その日の体重（なければ30日以内のいちばん近い前の日）× 種目の割合 × 回数。体重がなければ入れない。名前から決める割合の初期値も。アプリ（lib/bodyweight.ts）とサーバー（training.domain.bodyweight）で確かめる",
+  "description": "自重の種目（回数だけ）の重量・負荷量・推定1RM・自己ベスト：その日の体重（なければ30日以内のいちばん近い前の日）× 種目の割合を 0.1kg に丸めた値（.5 は上げる。割合 0 や 0 以下は null）。名前から決める割合の初期値も。アプリ（lib/bodyweight.ts）とサーバー（training.domain.bodyweight）で確かめる",
   "default_ratio": [
     {
       "name": "懸垂",
@@ -106,6 +106,17 @@
       "expected": null
     }
   ],
+  "bodyweight_weight_kg": [
+    { "body_weight_kg": 71.2, "ratio": 0.65, "expected": 46.3 },
+    { "body_weight_kg": 70.5, "ratio": 0.5, "expected": 35.3 },
+    { "body_weight_kg": 70.4, "ratio": 0.95, "expected": 66.9 },
+    { "body_weight_kg": 69.8, "ratio": 0.3, "expected": 20.9 },
+    { "body_weight_kg": 70.0, "ratio": 1, "expected": 70.0 },
+    { "body_weight_kg": 70.0, "ratio": 0, "expected": null },
+    { "body_weight_kg": 30.0, "ratio": 0.001, "expected": null },
+    { "body_weight_kg": null, "ratio": 0.65, "expected": null },
+    { "body_weight_kg": 70.0, "ratio": null, "expected": null }
+  ],
   "today": "2026-11-11",
   "rows": [
     {
@@ -209,13 +220,13 @@
     "bodyweight_load_kg": [
       null,
       null,
-      46.28,
-      46.28,
+      46.3,
+      46.3,
       70.4,
-      0.0,
-      66.88,
       null,
-      20.939999999999998,
+      66.9,
+      null,
+      20.9,
       34.9,
       69.8,
       69.8
@@ -223,31 +234,31 @@
     "volumes": [
       0,
       700,
-      925.6,
-      694.2,
+      926.0,
+      694.5,
       563.2,
       0,
-      802.56,
+      802.8000000000001,
       512.5,
-      628.1999999999999,
+      627.0,
       0,
       698.0,
       698.0
     ],
-    "total_volume": 6222.259999999999,
+    "total_volume": 6222.0,
     "period_totals": {
-      "last7": 1326.1999999999998,
-      "last28": 3204.46,
-      "total": 5524.259999999999
+      "last7": 1325.0,
+      "last28": 3203.5,
+      "total": 5524.0
     },
     "weekly_volumes": {
       "weeks": 6,
       "result": [
         698.0,
-        628.1999999999999,
-        1315.06,
+        627.0,
+        1315.3000000000002,
         563.2,
-        2319.8,
+        2320.5,
         0
       ]
     },
@@ -264,17 +275,17 @@
         {
           "week_start": "2026-10-26",
           "by_part": {
-            "triceps": 802.56,
+            "triceps": 802.8000000000001,
             "legs": 512.5
           },
-          "total": 1315.06
+          "total": 1315.3000000000002
         },
         {
           "week_start": "2026-11-02",
           "by_part": {
-            "abs": 628.1999999999999
+            "abs": 627.0
           },
-          "total": 628.1999999999999
+          "total": 627.0
         },
         {
           "week_start": "2026-11-09",
@@ -290,17 +301,17 @@
         {
           "date": "2026-10-25",
           "volume": 563.2,
-          "max_1rm": 0
+          "max_1rm": 89.17333333333333
         },
         {
           "date": "2026-11-10",
           "volume": 698.0,
-          "max_1rm": 0
+          "max_1rm": 93.06666666666666
         },
         {
           "date": "2026-11-12",
           "volume": 698.0,
-          "max_1rm": 0
+          "max_1rm": 93.06666666666666
         }
       ],
       "pushup": [
@@ -311,7 +322,21 @@
         },
         {
           "date": "2026-10-12",
-          "volume": 1619.8000000000002,
+          "volume": 1620.5,
+          "max_1rm": 77.16666666666666
+        }
+      ],
+      "dips": [
+        {
+          "date": "2026-11-01",
+          "volume": 802.8000000000001,
+          "max_1rm": 93.66
+        }
+      ],
+      "plank": [
+        {
+          "date": "2026-10-25",
+          "volume": 0,
           "max_1rm": 0
         }
       ]
@@ -324,12 +349,40 @@
         "reps": 10,
         "date": "2026-10-12"
       },
+      "pushup": {
+        "exercise_id": "pushup",
+        "e1rm": 77.16666666666666,
+        "weight_kg": 46.3,
+        "reps": 20,
+        "date": "2026-10-12"
+      },
+      "pullup": {
+        "exercise_id": "pullup",
+        "e1rm": 93.06666666666666,
+        "weight_kg": 69.8,
+        "reps": 10,
+        "date": "2026-11-10"
+      },
+      "dips": {
+        "exercise_id": "dips",
+        "e1rm": 93.66,
+        "weight_kg": 66.9,
+        "reps": 12,
+        "date": "2026-11-01"
+      },
       "squat": {
         "exercise_id": "squat",
         "e1rm": 119.58333333333334,
         "weight_kg": 102.5,
         "reps": 5,
         "date": "2026-11-01"
+      },
+      "crunch": {
+        "exercise_id": "crunch",
+        "e1rm": 41.8,
+        "weight_kg": 20.9,
+        "reps": 30,
+        "date": "2026-11-08"
       }
     },
     "missing_bodyweight": 1,

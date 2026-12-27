@@ -107,4 +107,12 @@ describe('personalBestEvents', () => {
     const r = personalBestEvents(sets, '2026-01-31');
     expect(r.map((e) => [e.date, e.exerciseId, e.e1rm])).toEqual([['2026-01-05', 'bench', 82.5]]);
   });
+  test('自重種目（保存済み weightKg・過去 null の bodyweightLoadKg の両方）も自己ベスト更新として数える', () => {
+    const sets: TrainingSetRow[] = [
+      { date: '2026-01-01', exerciseId: 'pullup', bodyPartId: 'back', weightKg: null, reps: 10, bodyweightLoadKg: 70 },
+      { date: '2026-01-05', exerciseId: 'pullup', bodyPartId: 'back', weightKg: 70, reps: 12 },
+    ];
+    const r = personalBestEvents(sets, '2026-01-31');
+    expect(r).toEqual([{ date: '2026-01-05', exerciseId: 'pullup', weightKg: 70, reps: 12, e1rm: 98 }]);
+  });
 });

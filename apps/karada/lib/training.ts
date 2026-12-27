@@ -29,6 +29,14 @@ export type TrainingSetRow = SetValues & {
 };
 
 /**
+ * 1セットの有効な重量（kg）。保存済みの weightKg を優先し、null の過去自重レコードは bodyweightLoadKg（> 0）で補う
+ */
+export function effectiveWeightKg(s: SetValues): number | null {
+  if (s.weightKg != null) return s.weightKg;
+  return s.bodyweightLoadKg != null && s.bodyweightLoadKg > 0 ? s.bodyweightLoadKg : null;
+}
+
+/**
  * 推定1RM。推定1RM を出すところ（RM計算機、ホーム、その日の画面、自己ベスト、グラフ）はすべてこれを使う。
  * 1回なら重量そのもの、2回以上は Epley 式：重量 ×（1 ＋ 回数 ÷ 30）
  */
@@ -38,9 +46,9 @@ export function estimated1RM(weightKg: number | null, reps: number | null): numb
   return weightKg * (1 + reps / 30);
 }
 
-/** 負荷量（重量 × 回数）。回数だけの種目は、自重の負荷（体重 × 割合）× 回数。自重の負荷がなければ（体重の記録がない）0 */
+/** 負荷量（重量 × 回数）。回数だけの種目は、保存済み重量または自重の負荷（体重 × 割合）× 回数。重量がなければ 0 */
 export function setVolume(s: SetValues): number {
-  const load = s.weightKg != null ? s.weightKg : s.bodyweightLoadKg;
+  const load = effectiveWeightKg(s);
   if (load == null || s.reps == null || load <= 0 || s.reps <= 0) return 0;
   return load * s.reps;
 }
@@ -53,7 +61,7 @@ export function totalVolume(sets: SetValues[]): number {
 export function bestSet<T extends SetValues>(sets: T[]): (T & { e1rm: number }) | null {
   let best: (T & { e1rm: number }) | null = null;
   for (const s of sets) {
-    const e1rm = estimated1RM(s.weightKg, s.reps);
+    const e1rm = estimated1RM(effectiveWeightKg(s), s.reps);
     if (e1rm > 0 && (!best || e1rm > best.e1rm)) best = { ...s, e1rm };
   }
   return best;
@@ -64,7 +72,7 @@ export function topSet<T extends SetValues>(sets: T[]): T | null {
   let top: T | null = null;
   for (const s of sets) {
     if (!top) { top = s; continue; }
-    const w = s.weightKg ?? 0, tw = top.weightKg ?? 0;
+    const w = effectiveWeightKg(s) ?? 0, tw = effectiveWeightKg(top) ?? 0;
     if (w > tw || (w === tw && (s.reps ?? 0) > (top.reps ?? 0))) top = s;
   }
   return top;
@@ -130,7 +138,7 @@ export function exerciseDailySeries(rows: TrainingSetRow[], exerciseId: string):
     if (r.exerciseId !== exerciseId) continue;
     const p = map.get(r.date) ?? { date: r.date, volume: 0, max1RM: 0 };
     p.volume += setVolume(r);
-    p.max1RM = Math.max(p.max1RM, estimated1RM(r.weightKg, r.reps));
+    p.max1RM = Math.max(p.max1RM, estimated1RM(effectiveWeightKg(r), r.reps));
     map.set(r.date, p);
   }
   return [...map.values()].sort((a, b) => (a.date < b.date ? -1 : 1));
@@ -245,11 +253,12 @@ export function personalBests(rows: TrainingSetRow[], beforeDate?: DateKey): Map
   const map = new Map<string, PersonalBest>();
   for (const r of rows) {
     if (beforeDate && r.date >= beforeDate) continue;
-    const e1rm = estimated1RM(r.weightKg, r.reps);
+    const w = effectiveWeightKg(r);
+    const e1rm = estimated1RM(w, r.reps);
     if (e1rm <= 0) continue;
     const cur = map.get(r.exerciseId);
     if (!cur || e1rm > cur.e1rm) {
-      map.set(r.exerciseId, { exerciseId: r.exerciseId, e1rm, weightKg: r.weightKg!, reps: r.reps!, date: r.date });
+      map.set(r.exerciseId, { exerciseId: r.exerciseId, e1rm, weightKg: w!, reps: r.reps!, date: r.date });
     }
   }
   return map;

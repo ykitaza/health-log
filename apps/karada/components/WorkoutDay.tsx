@@ -29,7 +29,7 @@ import { dayBodyEntries } from '@/lib/dayBody';
 import { calloutSet, dayFigureLabel, layoutCallouts, partAnchor, PlacedCallout } from '@/lib/dayCallouts';
 import { exerciseNumber } from './dayBodyTag';
 import { MuscleView, musclesForParts } from '@/lib/muscleFigure';
-import { bestSet, dayFocus, entryCardLabel, SetValues, totalVolume } from '@/lib/training';
+import { bestSet, dayFocus, effectiveWeightKg, entryCardLabel, SetValues, totalVolume } from '@/lib/training';
 import { fmt1, kgToUnit, trimNumber, WeightUnit } from '@/lib/units';
 import { colors, fonts, isHud, isStadium, space, stadiumRadius } from '@/theme';
 
@@ -203,18 +203,21 @@ export function WorkoutDayContent({ date, focus }: { date: string; focus?: { ent
                         </View>
                       )}
                       <View style={{ marginLeft: 32, marginTop: space.s, gap: space.s }}>
-                        {e.sets.map((st, j) => (
-                          <View key={st.id} style={[{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' }, !isHud && j > 0 && C.setRule]}>
-                            {isHud ? <SetNo n={j + 1} /> : <T num size={12} color={colors.sub} style={C.setNo}>{String(j + 1)}</T>}
-                            {isHud ? <T variant="titleM">{formatSetLong(st.weightKg, st.reps, unit)}</T> : <SetLedger weightKg={st.weightKg} reps={st.reps} unit={unit} />}
-                            {st.memo !== '' && (
-                              <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs, flexShrink: 1 }}>
-                                <Icon name="pencil" size={16} color={colors.sub} />
-                                <T variant="bodyS" color={colors.sub} numberOfLines={1}>{st.memo}</T>
-                              </View>
-                            )}
-                          </View>
-                        ))}
+                        {e.sets.map((st, j) => {
+                          const w = effectiveWeightKg(st);
+                          return (
+                            <View key={st.id} style={[{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' }, !isHud && j > 0 && C.setRule]}>
+                              {isHud ? <SetNo n={j + 1} /> : <T num size={12} color={colors.sub} style={C.setNo}>{String(j + 1)}</T>}
+                              {isHud ? <T variant="titleM">{formatSetLong(w, st.reps, unit)}</T> : <SetLedger weightKg={w} reps={st.reps} unit={unit} />}
+                              {st.memo !== '' && (
+                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs, flexShrink: 1 }}>
+                                  <Icon name="pencil" size={16} color={colors.sub} />
+                                  <T variant="bodyS" color={colors.sub} numberOfLines={1}>{st.memo}</T>
+                                </View>
+                              )}
+                            </View>
+                          );
+                        })}
                       </View>
                     </PressableScale>
                     {/* 上へ・下へは見た目 40・押せる範囲 48。端では使えない状態。外すは文字付きのボタン（押すと確認） */}

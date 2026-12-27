@@ -58,21 +58,33 @@ export function validateSets(drafts: SetDraft[], recordType: RecordType, unit: W
 /** warmup を省いたら本番セット */
 export type SetInput = { id?: string; weightKg: number | null; reps: number; memo: string; done: boolean; warmup?: boolean };
 
-/** 保存済みのセットから、入力の行を作る（重量は単位に直し、元の kg も持つ） */
-export function draftFromSet(s: { id: string; weightKg: number | null; reps: number; memo: string; done: boolean; warmup?: boolean }, unit: WeightUnit, key: string): SetDraft {
+/** 保存済みのセットから、入力の行を作る（重量は単位に直し、元の kg も持つ。回数だけの種目は入力欄の weight は空のまま） */
+export function draftFromSet(
+  s: { id: string; weightKg: number | null; reps: number; memo: string; done: boolean; warmup?: boolean },
+  unit: WeightUnit, key: string, recordType: RecordType = 'weight_reps',
+): SetDraft {
   return {
-    key, id: s.id, weight: s.weightKg == null ? '' : trimNumber(kgToUnit(s.weightKg, unit)),
+    key, id: s.id,
+    weight: recordType === 'reps_only' || s.weightKg == null ? '' : trimNumber(kgToUnit(s.weightKg, unit)),
     weightKg: s.weightKg ?? undefined, reps: String(s.reps), memo: s.memo, done: s.done, warmup: s.warmup ?? false,
   };
 }
 
-/** 保存用に変換する（空の行は落とす）。先に validateSets で確かめておく */
-export function toSetInputs(drafts: SetDraft[], recordType: RecordType, unit: WeightUnit): SetInput[] {
+/**
+ * 保存用に変換する（空の行は落とす）。先に validateSets で確かめておく。
+ * 回数だけの種目は、保存済みのセット（id あり）なら既存の weightKg を維持（null なら bodyweightKg で補完）、
+ * 新規のセット（id なし。前回をコピー・上のセットをコピーを含む）はその日の bodyweightKg（直近体重 × 割合）を入れる
+ */
+export function toSetInputs(
+  drafts: SetDraft[], recordType: RecordType, unit: WeightUnit, bodyweightKg: number | null = null,
+): SetInput[] {
   return drafts
     .filter((d) => !isBlank(d))
     .map((d) => ({
       id: d.id,
-      weightKg: recordType === 'weight_reps' ? draftWeightKg(d, unit) : null,
+      weightKg: recordType === 'weight_reps'
+        ? draftWeightKg(d, unit)
+        : d.id != null ? (d.weightKg ?? bodyweightKg ?? null) : (bodyweightKg ?? null),
       reps: parseNumber(d.reps) ?? 0,
       memo: d.memo.trim(),
       done: d.done,
@@ -81,10 +93,12 @@ export function toSetInputs(drafts: SetDraft[], recordType: RecordType, unit: We
 }
 
 /** 保存のボタンを押したとき：行ごとのエラー、画面の下に出す文言、保存するセット（formError があれば保存しない） */
-export function prepareSave(drafts: SetDraft[], recordType: RecordType, unit: WeightUnit) {
+export function prepareSave(
+  drafts: SetDraft[], recordType: RecordType, unit: WeightUnit, bodyweightKg: number | null = null,
+) {
   const errors = validateSets(drafts, recordType, unit);
   if (errors.size > 0) return { errors, formError: '入力を確かめてください', sets: [] as SetInput[] };
-  const sets = toSetInputs(drafts, recordType, unit);
+  const sets = toSetInputs(drafts, recordType, unit, bodyweightKg);
   return { errors, formError: sets.length === 0 ? 'セットを1つ以上入れてください' : null, sets };
 }
 
@@ -116,13 +130,17 @@ export function copyOf(d: SetDraft, key: string, keepWarmup = false): SetDraft {
 
 /**
  * 入れている行が、それまでの自己ベスト（その日より前の推定1RM の最大）を超えるか（「自己ベスト」のバッジを出す）。
- * 自己ベストがまだない種目、回数だけの種目、入力が正しくない行は超えない
+ * 自己ベストがまだない種目、重量がない行（体重記録のない自重など）、入力が正しくない行は超えない
  */
-export function beatsBest(d: SetDraft, best: { e1rm: number } | null, recordType: RecordType, unit: WeightUnit): boolean {
-  if (!best || recordType !== 'weight_reps') return false;
+export function beatsBest(
+  d: SetDraft, best: { e1rm: number } | null, recordType: RecordType, unit: WeightUnit, bodyweightKg: number | null = null,
+): boolean {
+  if (!best) return false;
   const reps = parseNumber(d.reps);
   if (reps == null || !Number.isInteger(reps) || reps <= 0 || reps > REPS_MAX) return false;
-  const kg = draftWeightKg(d, unit);
+  const kg = recordType === 'weight_reps'
+    ? draftWeightKg(d, unit)
+    : d.id != null && d.weightKg != null ? d.weightKg : bodyweightKg;
   if (kg == null || !inRange(kg, LIMITS.setWeight)) return false;
   return estimated1RM(kg, reps) > best.e1rm + 1e-9;
 }
