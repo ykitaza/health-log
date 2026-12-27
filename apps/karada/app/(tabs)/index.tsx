@@ -23,7 +23,7 @@ import {
 } from '@/lib/homeHero';
 import { goalLine } from '@/lib/home';
 import {
-  big3Gauge, fuelGauge, latestSession, loadGauge, logFrom, logGrid, monthSummary, sleepGauge,
+  big3Gauge, fuelGauge, latestSession, loadGauge, LOG_LOAD_MORE_WEEKS, LOG_MAX_WEEKS, logFrom, logGrid, logWeekCount, monthSummary, monthSummaryFor, sleepGauge,
 } from '@/lib/homeHud';
 import { MISSING_BODYWEIGHT_NOTE, recentMissingBodyweight } from '@/lib/bodyweight';
 import { injuryNumbers } from '@/lib/injuries';
@@ -39,8 +39,10 @@ import { colors, isHud, isStadium, lbl, size, space } from '@/theme';
 export default function HomeScreen() {
   // LOG で選んだ日（過去の日の記録を足す・体調を見る）。null なら今日。未来の日は選べない
   const [picked, setPicked] = useState<DateKey | null>(null);
+  // LOG のスクロールでさらにさかのぼる追加の週数
+  const [extraLogWeeks, setExtraLogWeeks] = useState(0);
   // 開いたまま日をまたいだら、LOG で選んでいた過去の日も解除して新しい今日へ戻す（前の日に誤って記録を足さないように）
-  const today = useToday(() => setPicked(null));
+  const today = useToday(() => { setPicked(null); setExtraLogWeeks(0); });
   const selected = pickedDayOrToday(picked, today);
   const isToday = selected === today;
   // 過去の日を見ているときは、Android の戻るでまず今日に戻す
@@ -48,25 +50,30 @@ export default function HomeScreen() {
   const [recording, setRecording] = useState(false);
   const { year, month } = yearMonth(today);
   const { data, error, reload } = useFocusData(async (r) => {
-    const from = logFrom(today);
-    const [rows, settings, meals, daily, sleep, exercises, injuries, phases, heroBodyMode] = await Promise.all([
-      r.workouts.allSetRows(), r.settings.get(), r.meals.summaries(from, today), r.body.listDaily(),
+    const [rows, settings, daily, sleep, exercises, injuries, phases, heroBodyMode] = await Promise.all([
+      r.workouts.allSetRows(), r.settings.get(), r.body.listDaily(),
       r.health.sleepDays(addDays(today, -6), today),
       // BIG3 の割り当て（筋トレの推移のグラフと同じく、非表示の種目も）
       r.catalog.listExercises({ includeHidden: true }),
       r.injuries.list(),
       r.phases.list(), r.settings.heroBodyMode(),
     ]);
-    const partDays = await loadPartDays(r, rows);
+    const baseLogWeeks = logWeekCount(
+      [...rows.map((x) => x.date), ...daily.filter((d) => d.weightKg != null).map((d) => d.date), ...injuries.map((i) => i.occurredOn)],
+      today,
+    );
+    const logWeeks = Math.min(LOG_MAX_WEEKS, baseLogWeeks + extraLogWeeks);
+    const from = logFrom(today, logWeeks);
+    const [meals, partDays] = await Promise.all([r.meals.summaries(from, today), loadPartDays(r, rows)]);
     // 直近のトレーニングの日の種目（ヒーローの札）
     const latest = latestSession(rows, today);
     const entries = latest ? await r.workouts.getDays([latest.date]) : [];
     const weightKg = daily.find((d) => d.date === selected)?.weightKg ?? null;
     return {
       rows, settings, meals: meals.days, daily, sleep, partDays, latest, entries, injuries, phases, big3: big3Assignments(exercises),
-      day: selected, weightKg, heroBodyMode,
+      day: selected, weightKg, heroBodyMode, logWeeks,
     };
-  }, `${selected}|${today}`);
+  }, `${selected}|${today}|${extraLogWeeks}`);
 
   const rows = useMemo(() => data?.rows ?? [], [data]);
   const unit = data?.settings.weightUnit ?? 'kg';
@@ -101,7 +108,7 @@ export default function HomeScreen() {
       weighed: new Set(data.daily.filter((d) => d.weightKg != null).map((d) => d.date)),
       injured: new Set(data.injuries.map((i) => i.occurredOn)),
       phaseWeek: normal?.progress.week ?? null,
-    }, today);
+    }, today, data.logWeeks);
   }, [data, rows, partName, today, normal]);
   const monthSum = useMemo(() => (data ? monthSummary(rows, today) : null), [data, rows, today]);
   // 部位の量：今のフェーズ（なければ直近 4 週）の、部位ごとのセット数と 1 週間あたり（カードと体の色・札で同じ数字）
@@ -164,7 +171,12 @@ export default function HomeScreen() {
         </View>
         {log && (
           <StadiumCard style={s.stadiumSection}>
-            <LogPanel weeks={log} month={monthSum} selected={selected} unit={unit} onPressDay={(d) => setPicked(d === today ? null : d)} />
+            <LogPanel
+              weeks={log} month={monthSum} monthFor={(y, m) => monthSummaryFor(rows, y, m, today)}
+              selected={selected} unit={unit} onPressDay={(d) => setPicked(d === today ? null : d)}
+              canLoadMore={(data?.logWeeks ?? 0) < LOG_MAX_WEEKS}
+              onReachTop={() => setExtraLogWeeks((n) => n + LOG_LOAD_MORE_WEEKS)}
+            />
           </StadiumCard>
         )}
         {!isToday && (
@@ -210,7 +222,12 @@ export default function HomeScreen() {
       {isHud && <View style={{ marginTop: space.s }}>{bodyPanel}</View>}
       {log && (
         <View style={[{ marginTop: space.s }, CLASSIC_SECTION]}>
-          <LogPanel weeks={log} month={monthSum} selected={selected} unit={unit} onPressDay={(d) => setPicked(d === today ? null : d)} />
+          <LogPanel
+            weeks={log} month={monthSum} monthFor={(y, m) => monthSummaryFor(rows, y, m, today)}
+            selected={selected} unit={unit} onPressDay={(d) => setPicked(d === today ? null : d)}
+            canLoadMore={(data?.logWeeks ?? 0) < LOG_MAX_WEEKS}
+            onReachTop={() => setExtraLogWeeks((n) => n + LOG_LOAD_MORE_WEEKS)}
+          />
         </View>
       )}
       {/* LOG で選んだ日（BODY と「記録する」がその日になる）。押した所の近くに出す */}

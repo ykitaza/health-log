@@ -15,8 +15,14 @@ import { big3Trend, daysInMonth, focusByDate, setVolume, trainingDates, Training
 export const BIG3_DELTA_DAYS = 28;
 /** BIG3 の線の幅（週） */
 export const BIG3_WEEKS = 16;
-/** LOG の週の数 */
+/** LOG の表示の週の数（スクロールの枠の高さに合わせる） */
 export const LOG_WEEKS = 4;
+/** LOG で最初にまとめて読む週の上限（記録がもっと古ければスクロールで追加読み込み） */
+export const LOG_INITIAL_MAX_WEEKS = 24;
+/** LOG の上端までスクロールしたときに追加で読み込む週の数 */
+export const LOG_LOAD_MORE_WEEKS = 12;
+/** LOG でさかのぼれる週の上限（約 2 年） */
+export const LOG_MAX_WEEKS = 104;
 /** SLEEP の目標の線（分） */
 export const SLEEP_GOAL_MIN = 7 * 60;
 
@@ -191,13 +197,16 @@ export type LogWeek = { label: string; current: boolean; cells: LogCell[] };
 /**
  * LOG の週の名前。phaseWeek（今週のフェーズの週。フェーズがなければ null）があれば、今週の行をその週にし、上の行を 1 ずつ戻す
  * （行は月曜始まりの暦の週で、フェーズの週は開始日の曜日から数えるため、今週の行に合わせる）。1 より前（フェーズの前）の行は「—」。
- * フェーズがなければ W1〜W4（直近 4 週の通し番号）
+ * フェーズがなければ、直近 4 週は W1〜W4、それより前の週は空文字（月の区切りは画面側で出す）
  */
-export function logWeekLabels(phaseWeek: number | null): string[] {
-  return Array.from({ length: LOG_WEEKS }, (_, w) => {
-    if (phaseWeek == null) return `W${w + 1}`;
-    const n = phaseWeek - (LOG_WEEKS - 1 - w);
-    return n >= 1 ? `W${n}` : '—';
+export function logWeekLabels(phaseWeek: number | null, count = LOG_WEEKS): string[] {
+  return Array.from({ length: count }, (_, w) => {
+    if (phaseWeek != null) {
+      const n = phaseWeek - (count - 1 - w);
+      return n >= 1 ? `W${n}` : '—';
+    }
+    const recentOffset = w - (count - LOG_WEEKS);
+    return recentOffset >= 0 ? `W${recentOffset + 1}` : '';
   });
 }
 
@@ -222,8 +231,19 @@ export type LogInput = {
   phaseWeek?: number | null;
 };
 
-/** 方眼の最初の日（直近 4 週の月曜） */
-export const logFrom = (today: DateKey) => addDays(weekStart(today), -7 * (LOG_WEEKS - 1));
+/** 方眼の最初の日（weeks 週分の月曜。既定は直近 4 週） */
+export const logFrom = (today: DateKey, weeks = LOG_WEEKS) => addDays(weekStart(today), -7 * (weeks - 1));
+
+/** 記録のある最も古い日付から今日までに必要な週の数（minWeeks〜cap の範囲に収める） */
+export function logWeekCount(dates: Iterable<DateKey>, today: DateKey, minWeeks = LOG_WEEKS, cap = LOG_INITIAL_MAX_WEEKS): number {
+  let earliest: DateKey | null = null;
+  for (const d of dates) {
+    if (d <= today && (earliest == null || d < earliest)) earliest = d;
+  }
+  if (earliest == null) return Math.min(cap, Math.max(LOG_WEEKS, minWeeks));
+  const span = Math.floor(daysBetween(weekStart(earliest), weekStart(today)) / 7) + 1;
+  return Math.min(cap, Math.max(LOG_WEEKS, minWeeks, span));
+}
 
 /** 塗りの段：方眼の中でいちばん多い日を 3 として、3 等分 */
 export function volumeLevel(volumeKg: number, maxKg: number): 0 | 1 | 2 | 3 {
@@ -232,10 +252,11 @@ export function volumeLevel(volumeKg: number, maxKg: number): 0 | 1 | 2 | 3 {
   return r <= 1 / 3 ? 1 : r <= 2 / 3 ? 2 : 3;
 }
 
-/** 週ごとの方眼（直近 4 週、月曜始まり、古い週が上）。週の名前は logWeekLabels（フェーズ実施中はフェーズの週、なければ W1〜W4） */
-export function logGrid(input: LogInput, today: DateKey): LogWeek[] {
-  const from = logFrom(today);
-  const dates = Array.from({ length: LOG_WEEKS * 7 }, (_, i) => addDays(from, i));
+/** 週ごとの方眼（月曜始まり、古い週が上。既定は直近 4 週）。週の名前は logWeekLabels */
+export function logGrid(input: LogInput, today: DateKey, weeks = LOG_WEEKS): LogWeek[] {
+  const count = Math.max(LOG_WEEKS, weeks);
+  const from = logFrom(today, count);
+  const dates = Array.from({ length: count * 7 }, (_, i) => addDays(from, i));
   const inRange = input.rows.filter((r) => r.date >= from && r.date <= today);
   const volumes = new Map<DateKey, number>();
   for (const r of inRange) volumes.set(r.date, (volumes.get(r.date) ?? 0) + setVolume(r));
@@ -260,18 +281,57 @@ export function logGrid(input: LogInput, today: DateKey): LogWeek[] {
       injury: !future && input.injured.has(date),
     };
   });
-  const labels = logWeekLabels(input.phaseWeek ?? null);
-  return Array.from({ length: LOG_WEEKS }, (_, w) => ({
-    label: labels[w], current: w === LOG_WEEKS - 1, cells: cells.slice(w * 7, w * 7 + 7),
+  const labels = logWeekLabels(input.phaseWeek ?? null, count);
+  return Array.from({ length: count }, (_, w) => ({
+    label: labels[w], current: w === count - 1, cells: cells.slice(w * 7, w * 7 + 7),
   }));
 }
 
-/** 方眼の右上：今月の英字（NOV）と日本語（11月。クラシック）、今月の筋トレの日数、今月の合計負荷量（kg） */
-export function monthSummary(rows: TrainingSetRow[], today: DateKey): { month: string; monthJa: string; days: number; volumeKg: number } {
-  const { year, month } = yearMonth(today);
+export type MonthSummary = { month: string; monthJa: string; days: number; volumeKg: number };
+
+/** 指定した年月の筋トレ日数と合計負荷量（kg）。今日より後は数えない */
+export function monthSummaryFor(rows: TrainingSetRow[], year: number, month: number, today: DateKey): MonthSummary {
   const first = `${year}-${String(month).padStart(2, '0')}-01`;
-  const dates = trainingDates(rows.filter((r) => r.date <= today));
-  return { month: MONTH_NAMES_EN[month - 1].slice(0, 3).toUpperCase(), monthJa: `${month}月`, days: daysInMonth(dates, year, month), volumeKg: volumeBetween(rows, first, today) };
+  const nextMonth = month === 12 ? `${year + 1}-01-01` : `${year}-${String(month + 1).padStart(2, '0')}-01`;
+  const lastOfMonth = addDays(nextMonth, -1);
+  const upTo = lastOfMonth < today ? lastOfMonth : today;
+  const dates = trainingDates(rows.filter((r) => r.date <= upTo));
+  const volumeKg = upTo >= first ? volumeBetween(rows, first, upTo) : 0;
+  return { month: MONTH_NAMES_EN[month - 1].slice(0, 3).toUpperCase(), monthJa: `${month}月`, days: daysInMonth(dates, year, month), volumeKg };
+}
+
+/** 方眼の右上：今月の英字（NOV）と日本語（11月。クラシック）、今月の筋トレの日数、今月の合計負荷量（kg） */
+export function monthSummary(rows: TrainingSetRow[], today: DateKey): MonthSummary {
+  const { year, month } = yearMonth(today);
+  return monthSummaryFor(rows, year, month, today);
+}
+
+/** スクロール中の表示範囲（topIndex から windowSize 週）で最も日数の多い年月（同数なら新しい月） */
+export function visibleLogMonth(weeks: LogWeek[], topIndex: number, windowSize = LOG_WEEKS): { year: number; month: number } | null {
+  const slice = weeks.slice(Math.max(0, topIndex), Math.max(0, topIndex) + windowSize);
+  const counts = new Map<string, { year: number; month: number; n: number }>();
+  for (const w of slice) {
+    for (const c of w.cells) {
+      const { year, month } = yearMonth(c.date);
+      const key = `${year}-${String(month).padStart(2, '0')}`;
+      const cur = counts.get(key);
+      if (cur) cur.n++;
+      else counts.set(key, { year, month, n: 1 });
+    }
+  }
+  let best: { key: string; year: number; month: number; n: number } | null = null;
+  for (const [key, v] of counts) {
+    if (!best || v.n > best.n || (v.n === best.n && key > best.key)) best = { key, ...v };
+  }
+  return best ? { year: best.year, month: best.month } : null;
+}
+
+/** 週の左に出す月の名（1 日を含む週、または先頭の週だけ返す。フェーズ名などがある週は呼ばない） */
+export function weekMonthTag(week: LogWeek, index: number): { en: string; ja: string } | null {
+  const firstDay = week.cells.find((c) => c.day === 1) ?? (index === 0 ? week.cells[0] : null);
+  if (!firstDay) return null;
+  const { month } = yearMonth(firstDay.date);
+  return { en: MONTH_NAMES_EN[month - 1].slice(0, 3).toUpperCase(), ja: `${month}月` };
 }
 
 /** マスの読み上げ：「11月6日 金曜、筋トレ 2.4トン 胸、食事の目標を達成、体重を測った、ケガ」 */

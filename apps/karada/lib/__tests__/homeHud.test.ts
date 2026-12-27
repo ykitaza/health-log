@@ -1,6 +1,6 @@
 import {
-  big3Gauge, fuelGauge, latestSession, loadGauge, logCellLabel, logFrom, logGrid, monthSummary, partInitial, partStates,
-  sleepGauge, volumeLevel,
+  big3Gauge, fuelGauge, latestSession, loadGauge, logCellLabel, logFrom, logGrid, logWeekCount, monthSummary, monthSummaryFor, partInitial, partStates,
+  sleepGauge, visibleLogMonth, volumeLevel, weekMonthTag,
 } from '../homeHud';
 import type { PartRecovery } from '../recoveryMap';
 import type { TrainingSetRow } from '../training';
@@ -167,6 +167,30 @@ describe('LOG：週ごとの方眼', () => {
   test('今月の日数と合計負荷量', () => {
     const rows = [row('2026-11-01', 'b', 100, 10), row('2026-11-01', 'b', 100, 10), row('2026-11-06', 'b', 100, 5), row('2026-10-31', 'b', 100, 10)];
     expect(monthSummary(rows, TODAY)).toEqual({ month: 'NOV', monthJa: '11月', days: 2, volumeKg: 2500 });
+    expect(monthSummaryFor(rows, 2026, 10, TODAY)).toEqual({ month: 'OCT', monthJa: '10月', days: 1, volumeKg: 1000 });
+  });
+
+  test('過去の週までさかのぼる：記録が古ければ週数を広げ、表示中の月と月の区切りを計算できる', () => {
+    expect(logWeekCount([], TODAY)).toBe(4);
+    expect(logWeekCount(['2026-11-05'], TODAY)).toBe(4);
+    // 2026-09-20（日曜）の週（9/14 始まり）〜 2026-11-08（11/2 始まり）は 8 週
+    expect(logWeekCount(['2026-09-20'], TODAY)).toBe(8);
+    expect(logFrom(TODAY, 8)).toBe('2026-09-14');
+    const weeks = logGrid({
+      rows: [row('2026-09-20', 'b', 100, 10, 'chest'), row('2026-11-07', 'b', 80, 10, 'back')],
+      partName, meals: [], weighed: new Set(), injured: new Set(), suggest: null,
+    }, TODAY, 8);
+    expect(weeks).toHaveLength(8);
+    expect(weeks[0].cells[0].date).toBe('2026-09-14');
+    expect(weeks[7].current).toBe(true);
+    // 直近 4 週は W1〜W4、それより前は空文字（月の札で出す）
+    expect(weeks.map((w) => w.label)).toEqual(['', '', '', '', 'W1', 'W2', 'W3', 'W4']);
+    expect(weekMonthTag(weeks[0], 0)).toEqual({ en: 'SEP', ja: '9月' });
+    // 10/1 を含む週に OCT / 10月 が付く
+    const octIdx = weeks.findIndex((w) => w.cells.some((c) => c.date === '2026-10-01'));
+    expect(weekMonthTag(weeks[octIdx], octIdx)).toEqual({ en: 'OCT', ja: '10月' });
+    expect(visibleLogMonth(weeks, 0)).toEqual({ year: 2026, month: 9 });
+    expect(visibleLogMonth(weeks, 2)).toEqual({ year: 2026, month: 10 });
   });
 });
 
