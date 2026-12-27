@@ -11,7 +11,7 @@ from dataclasses import dataclass, replace
 from datetime import date, datetime, time, timezone
 from typing import Callable
 
-from training.domain import bodyweight, rules
+from training.domain import body, bodyweight, rules
 from training.domain import muscles as muscle_rules
 from training.domain.catalog import Catalog, normalize
 from training.domain.errors import NotFound, TrainingError
@@ -123,8 +123,13 @@ class TrainingCommands:
         """now は利用者の暦の時刻（時差つき）。体組成を測った時刻に使う。"""
         self.repository, self.now, self.new_id = repository, now, new_id
 
+    async def _body_weights(self, trainee: TraineeId) -> list[tuple[str, float]]:
+        days = body.daily_body_values(await self.repository.body_records(trainee))
+        return [(d.date, d.weight_kg) for d in days if d.weight_kg is not None]
+
     async def record_workout(self, subject: str, day: str, items: list[NewExerciseSets]) -> Workout:
-        """その日に種目とセットを足す。同じ日に同じ種目があれば、そのセットの後ろに足す（アプリの1日1種目1行と同じ）。"""
+        """その日に種目とセットを足す。同じ日に同じ種目があれば、そのセットの後ろに足す（アプリの1日1種目1行と同じ）。
+        回数だけの自重種目は、その日時点の直近体重（30日以内）× 割合（0.1kg 丸め）を算出し weight_kg に保存する。"""
         if not items:
             raise TrainingError("種目を1つ以上入れてください")
         if len(items) > MAX_EXERCISES:
@@ -132,9 +137,7 @@ class TrainingCommands:
         trainee = TraineeId(subject)
         catalog = await self.repository.catalog(trainee)
         workout = await self.repository.workout(trainee, day)
-        entries = {e.exercise_id: e for e in workout.entries}
-        next_order = max((e.sort_order for e in workout.entries), default=-1) + 1
-        touched: dict[str, WorkoutEntry] = {}
+        resolved: list[tuple[Exercise, NewExerciseSets]] = []
         for item in items:
             exercise = catalog.find_exercise(item.exercise)
             if not item.sets:
@@ -143,13 +146,26 @@ class TrainingCommands:
                 raise TrainingError(f"1種目のセットは{MAX_SETS}までです")
             for s in item.sets:
                 rules.check_set(exercise, s.weight_kg, s.reps, s.memo)
+            resolved.append((exercise, item))
+        weights = await self._body_weights(trainee) if any(
+            ex.record_type == RecordType.REPS_ONLY for ex, _ in resolved
+        ) else []
+        entries = {e.exercise_id: e for e in workout.entries}
+        next_order = max((e.sort_order for e in workout.entries), default=-1) + 1
+        touched: dict[str, WorkoutEntry] = {}
+        for exercise, item in resolved:
+            auto_kg = (bodyweight.bodyweight_weight_kg(bodyweight.weight_on(weights, day), bodyweight.ratio_of(exercise))
+                       if exercise.record_type == RecordType.REPS_ONLY else None)
             entry = touched.get(exercise.id) or entries.get(exercise.id)
             if entry is None:
                 entry = WorkoutEntry(self.new_id(), day, exercise.id, next_order)
                 next_order += 1
             start = max((x.set_index for x in entry.sets), default=-1) + 1
-            new_sets = tuple(WorkoutSet(self.new_id(), start + i, s.weight_kg, s.reps, s.memo.strip(), True)
-                             for i, s in enumerate(item.sets))
+            new_sets = tuple(
+                WorkoutSet(self.new_id(), start + i,
+                           auto_kg if exercise.record_type == RecordType.REPS_ONLY else s.weight_kg,
+                           s.reps, s.memo.strip(), True)
+                for i, s in enumerate(item.sets))
             touched[exercise.id] = replace(entry, sets=entry.sets + new_sets)
         await self.repository.save_entries(trainee, list(touched.values()), [], [])
         return await self.repository.workout(trainee, day)
@@ -176,21 +192,39 @@ class TrainingCommands:
         removed_entry_ids = {e.id for e in removed_entries}
         removed_sets = [i for i in dict.fromkeys(changes.remove_set_ids) if set_owner[i] not in removed_entry_ids]
         by_set = {c.set_id: c for c in changes.sets}
+        has_reps_only = any(
+            _exercise_of(catalog, e).record_type == RecordType.REPS_ONLY
+            for e in workout.entries if e.id not in removed_entry_ids
+        )
+        weights = await self._body_weights(trainee) if has_reps_only else []
         kept: list[WorkoutEntry] = []
         for entry in workout.entries:
             if entry.id in removed_entry_ids:
                 continue
             exercise = _exercise_of(catalog, entry)
+            auto_kg = (bodyweight.bodyweight_weight_kg(bodyweight.weight_on(weights, day), bodyweight.ratio_of(exercise))
+                       if exercise.record_type == RecordType.REPS_ONLY else None)
             sets = []
             for s in entry.sets:
                 if s.id in removed_sets:
                     continue
                 c = by_set.get(s.id)
                 if c:
-                    s = replace(s, weight_kg=s.weight_kg if c.weight_kg is None else c.weight_kg,
-                                reps=s.reps if c.reps is None else c.reps,
-                                memo=s.memo if c.memo is None else c.memo.strip())
-                    rules.check_set(exercise, s.weight_kg, s.reps, s.memo)
+                    if exercise.record_type == RecordType.REPS_ONLY:
+                        if c.weight_kg is not None:
+                            rules.check_set(exercise, c.weight_kg, s.reps if c.reps is None else c.reps,
+                                            s.memo if c.memo is None else c.memo.strip())
+                        reps = s.reps if c.reps is None else c.reps
+                        memo = s.memo if c.memo is None else c.memo.strip()
+                        rules.check_set(exercise, None, reps, memo)
+                        # 保存済み重量は維持し、未設定（None）なら直近体重で補完する
+                        s = replace(s, weight_kg=s.weight_kg if s.weight_kg is not None else auto_kg,
+                                    reps=reps, memo=memo)
+                    else:
+                        s = replace(s, weight_kg=s.weight_kg if c.weight_kg is None else c.weight_kg,
+                                    reps=s.reps if c.reps is None else c.reps,
+                                    memo=s.memo if c.memo is None else c.memo.strip())
+                        rules.check_set(exercise, s.weight_kg, s.reps, s.memo)
                 sets.append(s)
             if not sets:
                 raise TrainingError(f"{exercise.name}の最後のセットは消せません。種目ごと消すときは remove_entry_ids に "
@@ -202,7 +236,15 @@ class TrainingCommands:
         if changes.move_to and changes.move_to != day:
             target = await self.repository.workout(trainee, changes.move_to)
             next_order = max((e.sort_order for e in target.entries), default=-1) + 1
-            kept = [replace(e, date=changes.move_to, sort_order=next_order + i) for i, e in enumerate(kept)]
+            moved: list[WorkoutEntry] = []
+            for i, e in enumerate(kept):
+                ex = catalog.exercise(e.exercise_id)
+                if ex is not None and ex.record_type == RecordType.REPS_ONLY:
+                    moved_kg = bodyweight.bodyweight_weight_kg(
+                        bodyweight.weight_on(weights, changes.move_to), bodyweight.ratio_of(ex))
+                    e = replace(e, sets=tuple(replace(s, weight_kg=moved_kg) for s in e.sets))
+                moved.append(replace(e, date=changes.move_to, sort_order=next_order + i))
+            kept = moved
         await self.repository.save_entries(trainee, kept, removed_sets, removed_entries)
         return await self.repository.workout(trainee, to_day)
 

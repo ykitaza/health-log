@@ -97,7 +97,8 @@ def test_アプリで記録したものが_MCP_から見える_同じ本文を2�
     workout = tool("get_workout", day="2026-11-08")
     assert [(e["exercise"], [(s["weight_kg"], s["reps"]) for s in e["sets"]]) for e in workout["entries"]] == [
         ("ベンチプレス", [(80.0, 8), (82.5, 6)]),
-        ("懸垂", [(None, 10)]),
+        # 懸垂は体重未登録のタイミングで保存された（weight_kg=None）が、11/8 の手入力体重 70.4kg × 割合 1 で補完される
+        ("懸垂", [(70.4, 10)]),
         ("ブルガリアンスクワット", [(20.0, 12)]),
     ]
     assert workout["entries"][0]["sets"][1]["memo"] == "最後は補助あり"

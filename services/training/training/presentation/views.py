@@ -114,10 +114,10 @@ def workout(w: Workout, catalog: Catalog, bests_before: dict[str, calculations.P
             "exercise_id": e.exercise_id,
             "exercise": found.name if found else "（消した種目）",
             "body_part": part.name if part else None,
-            "sets": [{"set_id": s.id, "set_no": i + 1, "weight_kg": s.weight_kg, "reps": s.reps, "memo": s.memo,
+            "sets": [{"set_id": s.id, "set_no": i + 1, "weight_kg": calculations.row_weight_kg(r), "reps": s.reps, "memo": s.memo,
                       "warmup": s.warmup,
                       "volume": r1(calculations.row_volume(r)),
-                      "estimated_1rm": r1(calculations.estimated_1rm(s.weight_kg, s.reps)) or None}
+                      "estimated_1rm": r1(calculations.estimated_1rm(calculations.row_weight_kg(r), s.reps)) or None}
                      for i, (s, r) in enumerate(zip(e.sets, rows))],
             "volume": r1(volume),
             "max_estimated_1rm": r1(best[1]) if best else None,
@@ -275,7 +275,7 @@ def step_summary(s: StepSummary, start: str, end: str) -> dict:
 
 
 def period_training(p: PeriodTraining, catalog: Catalog, max_exercises: int) -> dict:
-    """日ごとの総負荷量と、種目ごとの最高の推定1RM（大きい順に max_exercises 件まで。自重の種目は出さない）。"""
+    """日ごとの総負荷量と、種目ごとの最高の推定1RM（大きい順に max_exercises 件まで。自重種目も含む）。"""
     exercises = []
     for b in p.bests[:max_exercises]:
         found = catalog.exercise(b.exercise_id)

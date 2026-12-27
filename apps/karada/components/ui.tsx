@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { ReactNode, useState } from 'react';
 import { Modal, Platform, Pressable, ScrollView, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import { formatJpDate } from '@/lib/date';
-import { colors, isHud, isStadium, radius, size as sz, space, stadiumRadius } from '@/theme';
+import { colors, isHud, isStadium, radius, size as sz, space, stadiumRadius, toneColors } from '@/theme';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { Icon, IconName } from './Icon';
 import { ItemLayout, PressableScale, SlidingMark } from './motion';
@@ -177,23 +177,23 @@ export function TabHeader({ title, actions }: { title: string; actions?: ReactNo
 
 /**
  * 記録する日が今日でないときの知らせ（記録の画面の上）。過去の日なら、その日に記録していることを、
- * 未来の日なら記録できないことを出す。今日なら何も出さない
+ * 未来の日なら記録できないことを出す。今日なら何も出さない。どの見た目でも見落とさないよう注意色（未来は赤）の帯にする
  */
 export function DayNote({ date, today }: { date: string; today: string }) {
   if (date === today) return null;
   const future = date > today;
+  const bg = future ? colors.dangerDark : toneColors.caution.container;
+  const border = future ? colors.danger : toneColors.caution.accent;
+  const fg = future ? colors.onDangerDark : toneColors.caution.accent;
   return (
-    <View style={[s.dayNote, isHud ? { backgroundColor: future ? colors.dangerDark : colors.accentDark } : { borderLeftColor: future ? colors.danger : colors.text }]}>
-      <Icon name="calendar" size={20} color={DAY_NOTE_FG[future ? 'future' : 'past']} />
-      <T variant="labelL" color={DAY_NOTE_FG[future ? 'future' : 'past']} style={{ flexShrink: 1 }}>
+    <View style={[s.dayNote, { backgroundColor: bg, borderColor: border }]}>
+      <Icon name={future ? 'alert' : 'calendar'} size={20} color={fg} />
+      <T variant="labelL" color={fg} style={{ flexShrink: 1 }}>
         {future ? '未来の日には記録できません' : `過去の日（${formatJpDate(date)}）に記録しています`}
       </T>
     </View>
   );
 }
-
-/** 今日でない日の知らせの文字。クラシックは塗らず、左の罫（墨・未来は赤）と同じ色の文字 */
-const DAY_NOTE_FG = isHud ? { past: colors.onAccentDark, future: colors.onDangerDark } : { past: colors.text, future: colors.danger };
 
 /** チップの見た目の高さ。押せる範囲は上下を広げて 48 */
 export const CHIP_HEIGHT = 32;
@@ -585,10 +585,8 @@ const s = StyleSheet.create({
   buttonInner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.s },
   header: { flexDirection: 'row', alignItems: 'center', gap: space.xs, minHeight: sz.topBar, marginHorizontal: -12 },
   tabHeader: { flexDirection: 'row', alignItems: 'center', gap: space.xs, minHeight: sz.topBar, marginRight: -12 },
-  // クラシックは塗らず、左に 2px の罫
-  dayNote: isHud
-    ? { flexDirection: 'row', alignItems: 'center', gap: space.s, borderRadius: radius.m, paddingHorizontal: space.l, paddingVertical: space.m, marginTop: space.xs }
-    : { flexDirection: 'row', alignItems: 'center', gap: space.s, borderLeftWidth: 2, paddingHorizontal: space.m, paddingVertical: space.s, marginTop: space.s },
+  // どの見た目でも過去日・未来日の記録を見落とさないよう、塗りと枠のある帯にする
+  dayNote: { flexDirection: 'row', alignItems: 'center', gap: space.s, borderRadius: radius.m, borderWidth: 1, paddingHorizontal: space.l, paddingVertical: space.m, marginTop: space.xs },
   chip: { flexDirection: 'row', alignItems: 'center', gap: space.s, paddingHorizontal: space.l, height: CHIP_HEIGHT, borderRadius: isStadium ? radius.full : radius.s, borderWidth: 1 },
   chipFade: { position: 'absolute', top: 0, bottom: 0, right: 0, width: CHIP_FADE_W },
   tabs: { flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: colors.line, marginHorizontal: -space.screen },

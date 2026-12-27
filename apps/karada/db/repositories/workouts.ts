@@ -1,4 +1,4 @@
-import { ratioOf, weightOn, withBodyweight } from '@/lib/bodyweight';
+import { bodyweightWeightKg, ratioOf, weightOn, withBodyweight } from '@/lib/bodyweight';
 import type { DateKey } from '@/lib/date';
 import type { RecordType, SetInput } from '@/lib/sets';
 import { menuFromDay, TrainingSetRow } from '@/lib/training';
@@ -65,7 +65,7 @@ export function workoutRepository(db: Db, deps: Deps) {
       const ratio = ratios[i];
       const kg = ratio == null ? null : weightOn(weights, r.date);
       const sets = (byEntry.get(r.id) ?? []).map((s) =>
-        (ratio != null && s.weightKg == null && kg != null ? { ...s, bodyweightLoadKg: kg * ratio } : s));
+        (ratio != null && s.weightKg == null && kg != null ? { ...s, bodyweightLoadKg: bodyweightWeightKg(kg, ratio) } : s));
       return {
         id: r.id, date: r.date, exerciseId: r.exercise_id, exerciseName: r.exercise_name,
         bodyPartId: r.body_part_id, bodyPartName: r.body_part_name, recordType: r.record_type, bodyweightRatio: ratio,
@@ -125,18 +125,27 @@ export function workoutRepository(db: Db, deps: Deps) {
 
     /**
      * 前回のメニューを写す（「同じメニューで始める」）。種目ごとに、重さと回数だけを未完了のセットとして入れる（menuFromDay）。
+     * 回数だけの自重種目は、写す先の日（toDate）の直近体重 × 割合で重さを計算し直す。
      * 写す先の日に記録があれば断る（2回押しても二重にしない）
      */
     async copyDay(fromDate: DateKey, toDate: DateKey): Promise<void> {
-      const menu = menuFromDay(await getDay(fromDate));
+      const source = (await getDay(fromDate)).filter((e) => e.sets.length > 0);
+      const menu = menuFromDay(source);
       if (menu.length === 0) throw new Error('写す記録がありません');
+      const weights = source.some((e) => e.recordType === 'reps_only') ? await bodyWeights() : [];
+      const resolved = menu.map((e, idx) => {
+        const src = source[idx];
+        if (src.recordType !== 'reps_only') return e;
+        const w = bodyweightWeightKg(weightOn(weights, toDate), src.bodyweightRatio);
+        return { ...e, sets: e.sets.map((st) => ({ ...st, weightKg: w })) };
+      });
       const now = deps.now().toISOString();
       await db.withTransactionAsync(async () => {
         const has = await db.getFirstAsync<{ n: number }>(
           'SELECT COUNT(*) AS n FROM workout_entries WHERE date = ? AND deleted_at IS NULL', [toDate],
         );
         if ((has?.n ?? 0) > 0) throw new Error('この日にはもう種目があります');
-        for (const [order, e] of menu.entries()) {
+        for (const [order, e] of resolved.entries()) {
           const entryId = deps.newId();
           await db.runAsync(
             'INSERT INTO workout_entries (id, date, exercise_id, sort_order, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
@@ -155,10 +164,17 @@ export function workoutRepository(db: Db, deps: Deps) {
 
     /**
      * 1種目ぶんを保存する。id がなければ、その日の最後に足す。
+     * 回数だけの自重種目で weightKg が null のセットは、その日の直近体重 × 割合（0.1kg 丸め）を自動算出して保存する
+     * （既存セットに保存済みの weight_kg がある場合は維持し、未設定のときだけ補完する）。
      * セットは ID で突き合わせて更新し、なくなったものは論理削除する。セットが空なら保存しない。
      */
     async saveEntry(input: { id?: string; date: DateKey; exerciseId: string; sets: SetInput[] }): Promise<string> {
       if (input.sets.length === 0) throw new Error('セットを1つ以上入れてください');
+      const ex = await db.getFirstAsync<{ name: string; record_type: RecordType; bodyweight_ratio: number | null }>(
+        'SELECT name, record_type, bodyweight_ratio FROM exercises WHERE id = ?', [input.exerciseId],
+      );
+      const ratio = ex ? ratioOf({ recordType: ex.record_type, name: ex.name, bodyweightRatio: ex.bodyweight_ratio }) : null;
+      const autoWeightKg = ratio != null && ratio > 0 ? bodyweightWeightKg(weightOn(await bodyWeights(), input.date), ratio) : null;
       const now = deps.now().toISOString();
       let entryId = input.id ?? '';
       await db.withTransactionAsync(async () => {
@@ -174,22 +190,25 @@ export function workoutRepository(db: Db, deps: Deps) {
         } else {
           await db.runAsync('UPDATE workout_entries SET updated_at = ? WHERE id = ?', [now, entryId]);
         }
-        const existing = await db.getAllAsync<{ id: string }>(
-          'SELECT id FROM workout_sets WHERE entry_id = ? AND deleted_at IS NULL', [entryId],
+        const existing = await db.getAllAsync<{ id: string; weight_kg: number | null }>(
+          'SELECT id, weight_kg FROM workout_sets WHERE entry_id = ? AND deleted_at IS NULL', [entryId],
         );
+        const existingById = new Map(existing.map((e) => [e.id, e.weight_kg]));
         const keep = new Set<string>();
         for (const [i, s] of input.sets.entries()) {
-          if (s.id && existing.some((e) => e.id === s.id)) {
+          if (s.id && existingById.has(s.id)) {
             keep.add(s.id);
+            const weightKg = ratio != null ? (s.weightKg ?? existingById.get(s.id) ?? autoWeightKg) : s.weightKg;
             await db.runAsync(
               'UPDATE workout_sets SET set_index = ?, weight_kg = ?, reps = ?, memo = ?, done = ?, warmup = ?, updated_at = ? WHERE id = ?',
-              [i, s.weightKg, s.reps, s.memo, s.done ? 1 : 0, s.warmup ? 1 : 0, now, s.id],
+              [i, weightKg, s.reps, s.memo, s.done ? 1 : 0, s.warmup ? 1 : 0, now, s.id],
             );
           } else {
+            const weightKg = ratio != null ? (s.weightKg ?? autoWeightKg) : s.weightKg;
             await db.runAsync(
               `INSERT INTO workout_sets (id, entry_id, set_index, weight_kg, reps, memo, done, warmup, created_at, updated_at)
                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-              [deps.newId(), entryId, i, s.weightKg, s.reps, s.memo, s.done ? 1 : 0, s.warmup ? 1 : 0, now, now],
+              [deps.newId(), entryId, i, weightKg, s.reps, s.memo, s.done ? 1 : 0, s.warmup ? 1 : 0, now, now],
             );
           }
         }
@@ -265,10 +284,14 @@ export function workoutRepository(db: Db, deps: Deps) {
       return out.some((r) => r.bodyweightRatio != null) ? withBodyweight(out, await bodyWeights()) : out;
     },
 
-    /** CSV の書き出し用 */
+    /** CSV の書き出し用（過去の weight_kg = null の自重レコードも直近体重 × 割合で補う） */
     async exportRows() {
-      return db.getAllAsync<{ date: string; body_part: string; exercise: string; set_index: number; weight_kg: number | null; reps: number; memo: string; done: number }>(
-        `SELECT w.date, p.name AS body_part, e.name AS exercise, s.set_index, s.weight_kg, s.reps, s.memo, s.done
+      const rows = await db.getAllAsync<{
+        date: string; body_part: string; exercise: string; set_index: number; weight_kg: number | null; reps: number; memo: string; done: number;
+        record_type: RecordType; bodyweight_ratio: number | null;
+      }>(
+        `SELECT w.date, p.name AS body_part, e.name AS exercise, s.set_index, s.weight_kg, s.reps, s.memo, s.done,
+                e.record_type, e.bodyweight_ratio
          FROM workout_sets s
          JOIN workout_entries w ON w.id = s.entry_id
          JOIN exercises e ON e.id = w.exercise_id
@@ -276,6 +299,16 @@ export function workoutRepository(db: Db, deps: Deps) {
          WHERE s.deleted_at IS NULL AND w.deleted_at IS NULL
          ORDER BY w.date, w.sort_order, w.id, s.set_index, s.id`, [],
       );
+      const needsFallback = rows.some((r) => r.weight_kg == null && r.record_type === 'reps_only');
+      const weights = needsFallback ? await bodyWeights() : [];
+      return rows.map((r) => {
+        const ratio = r.weight_kg == null ? ratioOf({ recordType: r.record_type, name: r.exercise, bodyweightRatio: r.bodyweight_ratio }) : null;
+        const weight_kg = r.weight_kg ?? (ratio != null ? bodyweightWeightKg(weightOn(weights, r.date), ratio) : null);
+        return {
+          date: r.date, body_part: r.body_part, exercise: r.exercise, set_index: r.set_index,
+          weight_kg, reps: r.reps, memo: r.memo, done: r.done,
+        };
+      });
     },
   }, ['saveEntry', 'deleteEntry', 'moveEntry', 'copyDay']);
 }

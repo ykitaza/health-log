@@ -7,9 +7,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusData, useRepos } from '@/hooks/data';
 import { addDays, addMonths, DateKey, MONTH_NAMES_EN, yearMonth } from '@/lib/date';
 import {
-  claimsSwipe, dragOffset, hintNudgeDx, releaseDirection, showsSwipeHint, slideSign, SwipeDirection, SwipeHintKind, swipeHintText,
+  claimsSwipe, dragOffset, hintNudgeDx, isEdgeTouch, releaseDirection, showsSwipeHint, slideSign, SwipeDirection, SwipeHintKind, swipeHintText,
 } from '@/lib/swipe';
-import { colors, isHud, space } from '@/theme';
+import { colors, isHud, radius, space, toneColors } from '@/theme';
 import { duration, HOLD_MS, motionDuration } from '@/theme/motion';
 import { Icon } from './Icon';
 import { MonthCalendar } from './MonthCalendar';
@@ -48,12 +48,19 @@ export function DateSwitcher({ label, prevLabel, nextLabel, onPrev, onNext, canN
   );
 }
 
-/** 今日でない日を見ているときの知らせと「今日に戻る」（筋トレの記録の、日付の下） */
+/** 今日でない日を見ているときの知らせと「今日に戻る」（筋トレの記録の、日付の下）。見落とさないよう注意色の帯にする */
 export function NotTodayRow({ onToday }: { onToday: () => void }) {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.s, marginTop: space.s }}>
-      <T variant="bodyM" color={colors.sub} style={{ flex: 1 }}>今日ではない日を見ています</T>
-      <Button label="今日に戻る" variant="text" small onPress={onToday} style={{ paddingLeft: 12, paddingRight: 12, marginRight: -12 }} />
+    <View
+      style={{
+        flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.s, marginTop: space.s,
+        backgroundColor: toneColors.caution.container, borderColor: toneColors.caution.accent, borderWidth: 1,
+        borderRadius: radius.m, paddingLeft: space.m, paddingRight: space.xs, paddingVertical: space.xs,
+      }}
+    >
+      <Icon name="calendar" size={18} color={toneColors.caution.accent} />
+      <T variant="labelL" color={toneColors.caution.accent} style={{ flex: 1 }}>今日ではない日を見ています</T>
+      <Button label="今日に戻る" variant="text" small onPress={onToday} style={{ paddingLeft: 12, paddingRight: 12 }} />
     </View>
   );
 }
@@ -178,9 +185,10 @@ export function SwipeArea({ slide, onSwipe, canNext, hint, header, children, tes
 }) {
   const repos = useRepos();
   const reduced = useReducedMotion();
+  const { width } = useWindowDimensions();
   const [hinting, setHinting] = useState(false);
-  const latest = useRef({ slide, onSwipe, canNext, reduced, repos });
-  useLayoutEffect(() => { latest.current = { slide, onSwipe, canNext, reduced, repos }; });
+  const latest = useRef({ slide, onSwipe, canNext, reduced, repos, width });
+  useLayoutEffect(() => { latest.current = { slide, onSwipe, canNext, reduced, repos, width }; });
 
   // 開いたときに1回だけ、ヒントを出すかを決める
   useEffect(() => {
@@ -204,7 +212,7 @@ export function SwipeArea({ slide, onSwipe, canNext, hint, header, children, tes
   // ref は指の動きの中（描く間ではない）でだけ読むので、描くたびに作り直さずに最新の値を使える
   // eslint-disable-next-line react-hooks/refs
   const handlers = useMemo(() => PanResponder.create({
-    onMoveShouldSetPanResponder: (_, g) => claimsSwipe(g.dx, g.dy),
+    onMoveShouldSetPanResponder: (_, g) => !isEdgeTouch(g.x0, latest.current.width) && claimsSwipe(g.dx, g.dy),
     onPanResponderMove: (_, g) => {
       const l = latest.current;
       if (!l.reduced) l.slide.x.set(dragOffset(g.dx, l.canNext));

@@ -18,6 +18,7 @@ import type { VolumeRange } from '@/db/repositories/settings';
 import type { Entry } from '@/db/repositories/workouts';
 import { useFocusData, useRepos } from '@/hooks/data';
 import { useEntrance } from '@/hooks/entrance';
+import { ratioOf } from '@/lib/bodyweight';
 import { dateLabels, datePoints } from '@/lib/chart';
 import { addDays, addMonths, formatJpDate, formatMonthDay, formatShortDate, todayKey, weekStart } from '@/lib/date';
 import { BIG3_LABELS, big3Assignments, Big3Role } from '@/lib/exercises';
@@ -28,7 +29,7 @@ import { big3Gauge, loadGauge } from '@/lib/homeHud';
 import { BALANCE_PARTS, BALANCE_RANGES, BalanceRange, partBalanceForRange, partBalanceRangeLabel, partsNote, topPart } from '@/lib/partBalance';
 import type { Phase } from '@/lib/phases';
 import {
-  bestSet, big3PartialNote, big3Trend, DailyPoint, dailySummary, dailyVolumeByBodyPart, exerciseSetCounts, exerciseTrend, personalBests, totalVolume, TrainingSetRow, trendDays,
+  bestSet, big3PartialNote, big3Trend, DailyPoint, dailySummary, dailyVolumeByBodyPart, effectiveWeightKg, exerciseSetCounts, exerciseTrend, personalBests, totalVolume, TrainingSetRow, trendDays,
   weekDeltaText, weeklySummary, weeklyVolumeByBodyPart,
 } from '@/lib/training';
 import { fmt1, fmtInt, kgToUnit } from '@/lib/units';
@@ -178,21 +179,26 @@ function ExerciseTrendView({ rows, exercise, today, unit, reloadKey, onOpenDay, 
   );
 }
 
-/** 種目の推定1RM（回数だけの種目は総負荷量）の、今の値と先月との差、3か月の折れ線 */
+/** 種目の推定1RM の、今の値と先月との差、3か月の折れ線（自重種目も重量×回数と同じく推定1RM で出す） */
 function ExerciseLineCard({ rows, exercise, today, unit, onOpenDay }: {
   rows: TrainingSetRow[]; exercise: Exercise; today: string; unit: 'kg' | 'lb'; onOpenDay: (date: string) => void;
 }) {
   const from = addMonths(today, -EXERCISE_MONTHS);
-  const weighted = exercise.recordType === 'weight_reps';
-  const value = weighted ? (p: DailyPoint) => p.max1RM : (p: DailyPoint) => p.volume;
+  const ratio = ratioOf(exercise);
+  const value = (p: DailyPoint) => p.max1RM;
   const trend = exerciseTrend(rows, exercise.id, today, from, value);
   const conv = (kg: number) => kgToUnit(kg, unit);
-  const fmt = weighted ? fmt1 : fmtInt;
-  const title = `${exercise.name}の${weighted ? '推定1RM' : '総負荷量'}`;
+  const fmt = fmt1;
+  const title = `${exercise.name}の推定1RM`;
   const diff = trend.current != null && trend.monthAgo != null ? conv(trend.current) - conv(trend.monthAgo) : null;
-  const digits = weighted ? 1 : 0;
+  const digits = 1;
   const flat = (v: number) => isFlat(v, digits);
   const signed = (v: number) => formatSigned(v, digits);
+  const emptyMessage = exercise.recordType === 'weight_reps'
+    ? '重量 × 回数の記録があると、推定1RM が出ます'
+    : ratio === 0
+      ? '体重に対する割合が 0% のため、推定1RM は出ません'
+      : '体重の記録があると、自重の推定1RM が出ます';
   return (
     <Card style={{ marginTop: 14 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: space.s }}>
@@ -201,7 +207,7 @@ function ExerciseLineCard({ rows, exercise, today, unit, onOpenDay }: {
       </View>
       {trend.current == null ? (
         <T variant="bodyM" color={colors.sub} style={{ marginTop: space.s }} testID="exercise-trend-empty">
-          {weighted ? '重量 × 回数の記録があると、推定1RM が出ます' : '体重の記録があると、自重の総負荷量が出ます'}
+          {emptyMessage}
         </T>
       ) : (
         <>
@@ -229,7 +235,7 @@ function ExerciseLineCard({ rows, exercise, today, unit, onOpenDay }: {
                 label: (i) => `${formatJpDate(trend.points[i].date)} ${fmt(conv(value(trend.points[i])))}${unit}`,
                 detail: (i) => ({
                   title: formatJpDate(trend.points[i].date),
-                  value: fmt(conv(value(trend.points[i]))), unit: `${unit}（${weighted ? '推定1RM' : '総負荷量'}）`,
+                  value: fmt(conv(value(trend.points[i]))), unit: `${unit}（推定1RM）`,
                   link: { label: 'この日の記録を開く', onPress: () => onOpenDay(trend.points[i].date) },
                 }),
               }}
@@ -259,7 +265,7 @@ function ExerciseDayCard({ date, entry, name, unit, onPress }: { date: string; e
           {entry.sets.map((st, i) => (
             <View key={st.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
               <SetNo n={i + 1} />
-              <T variant="titleM">{formatSetLong(st.weightKg, st.reps, unit)}</T>
+              <T variant="titleM">{formatSetLong(effectiveWeightKg(st), st.reps, unit)}</T>
               {st.memo !== '' && <T variant="bodyS" color={colors.sub} numberOfLines={1} style={{ flexShrink: 1 }}>{st.memo}</T>}
             </View>
           ))}

@@ -4,6 +4,14 @@
 export const SWIPE_CLAIM_DX = 24;
 /** 放したときに日を動かす横の動き（dp） */
 export const SWIPE_MIN_DX = 64;
+/** 画面の左右の端からの余白（dp）。Android の端スワイプ（戻るジェスチャー）で意図せず日が動かないようにする */
+export const SWIPE_EDGE_GUARD_PX = 24;
+
+/** 画面の左右の端から始まった操作か（x0 が 0 以下の合成入力や幅不明のときは false） */
+export function isEdgeTouch(x0: number, width: number): boolean {
+  if (x0 <= 0 || width <= SWIPE_EDGE_GUARD_PX * 2) return false;
+  return x0 < SWIPE_EDGE_GUARD_PX || x0 > width - SWIPE_EDGE_GUARD_PX;
+}
 
 export type SwipeDirection = 'prev' | 'next';
 

@@ -3,7 +3,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { bmi, dailyBodyValues, fatMass, goalProgress, leanMass, weeklyPace } from '../body';
-import { defaultRatio, missingBodyweight, weightOn, withBodyweight } from '../bodyweight';
+import { bodyweightWeightKg, defaultRatio, missingBodyweight, weightOn, withBodyweight } from '../bodyweight';
 import { big3Assignments, Big3Role } from '../exercises';
 import type { Muscles } from '../muscles';
 import { partVolume } from '../partVolume';
@@ -93,8 +93,9 @@ describe('bodyweight.json：自重の種目の負荷量（体重 × 割合 × �
     for (const c of data.default_ratio) expect([c.name, defaultRatio(c.name)]).toEqual([c.name, c.expected]);
   });
 
-  test('その日の体重（なければ30日以内のいちばん近い前の日）', () => {
+  test('その日の体重（なければ30日以内のいちばん近い前の日）と自重の重量（0.1kg 丸め）', () => {
     for (const c of data.weight_on) expect([c.date, weightOn(weights, c.date)]).toEqual([c.date, c.expected]);
+    for (const c of data.bodyweight_weight_kg) expect(bodyweightWeightKg(c.body_weight_kg, c.ratio)).toEqual(c.expected);
   });
 
   test('セットごとの自重の負荷と負荷量、合計', () => {
@@ -110,8 +111,9 @@ describe('bodyweight.json：自重の種目の負荷量（体重 × 割合 × �
     }
   });
 
-  test('自重の種目は推定1RM・自己ベストを出さない。体重がなくて入らなかったセットを数える', () => {
-    expect(Object.keys(Object.fromEntries(personalBests(rows))).sort()).toEqual(Object.keys(e.personal_bests).sort());
+  test('自重の種目も推定1RM・自己ベストが出る。体重がなくて入らなかったセットを数える', () => {
+    const map = (o: Record<string, any>) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, toBest(v)]));
+    expect(Object.fromEntries(personalBests(rows))).toEqual(map(e.personal_bests));
     expect(missingBodyweight(rows)).toBe(e.missing_bodyweight);
   });
 });

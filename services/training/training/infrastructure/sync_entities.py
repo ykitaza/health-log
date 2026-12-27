@@ -91,7 +91,7 @@ class WorkoutEntryFields(FieldsModel):
 class WorkoutSetFields(FieldsModel):
     entry_id: Ref = None
     set_index: Annotated[int, Field(ge=0, le=1000)] = None
-    weight_kg: Annotated[float, Field(gt=0, le=SET_WEIGHT_MAX)] | None = None  # 回数だけの種目は null
+    weight_kg: Annotated[float, Field(gt=0, le=SET_WEIGHT_MAX)] | None = None  # 回数だけの種目は直近体重×割合（体重なし・割合0は null）
     reps: Annotated[int, Field(ge=0, le=REPS_MAX)] = None
     memo: Memo = None
     done: bool = None

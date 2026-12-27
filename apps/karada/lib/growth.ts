@@ -3,7 +3,7 @@
 import { addDays, DateKey } from './date';
 import { LONG_SLEEP_MIN } from './health';
 import type { DaySummary } from './meals';
-import { estimated1RM, TrainingSetRow } from './training';
+import { effectiveWeightKg, estimated1RM, TrainingSetRow } from './training';
 
 /** その日の記録。記録のない日は渡さなくてよい。日付は重ならないこと */
 export type GrowthDay = {
@@ -140,11 +140,12 @@ export function personalBestEvents(sets: TrainingSetRow[], today: DateKey): Pers
   const byDate = new Map<DateKey, Map<string, PersonalBestEvent>>();
   for (const s of sets) {
     if (s.date > today) continue;
-    const e = estimated1RM(s.weightKg, s.reps);
+    const w = effectiveWeightKg(s);
+    const e = estimated1RM(w, s.reps);
     if (e <= 0) continue;
     const day = byDate.get(s.date) ?? new Map<string, PersonalBestEvent>();
     const cur = day.get(s.exerciseId);
-    if (!cur || e > cur.e1rm) day.set(s.exerciseId, { date: s.date, exerciseId: s.exerciseId, weightKg: s.weightKg!, reps: s.reps!, e1rm: e });
+    if (!cur || e > cur.e1rm) day.set(s.exerciseId, { date: s.date, exerciseId: s.exerciseId, weightKg: w!, reps: s.reps!, e1rm: e });
     byDate.set(s.date, day);
   }
   const out: PersonalBestEvent[] = [];

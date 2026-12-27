@@ -15,7 +15,7 @@ import math
 from dataclasses import dataclass
 from typing import Literal
 
-from training.domain.calculations import add_days, estimated_1rm
+from training.domain.calculations import add_days, estimated_1rm, row_weight_kg
 from training.domain.model import SetRow
 
 WINDOW_DAYS = 7
@@ -53,7 +53,7 @@ def big3_best(rows: list[SetRow], assignments: dict[str, str], day: str,
     out: dict[str, float | None] = {}
     for role in ("bench", "squat", "deadlift"):
         exercise_id = assignments.get(role)
-        best = max((estimated_1rm(r.weight_kg, r.reps) for r in rows
+        best = max((estimated_1rm(row_weight_kg(r), r.reps) for r in rows
                     if exercise_id is not None and r.exercise_id == exercise_id and r.date <= day
                     and (since is None or since <= r.date)), default=0)
         out[role] = round1(best) if best > 0 else None

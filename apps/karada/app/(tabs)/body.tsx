@@ -35,8 +35,8 @@ export default function BodyScreen() {
   const [date, setDate] = useState(todayKey);
   const [editing, setEditing] = useState(false);
   const hc = useHealthConnect();
-  // 日をまたいだら、今日を見ていたなら新しい今日へ移す（前の日に記録を足さないように）
-  const today = useToday((next, prev) => setDate((d) => (d === prev ? next : d)));
+  // 日をまたいだら、過去の日を見ていた場合も含めて新しい今日へ移す（前の日に誤って記録を足さないように）
+  const today = useToday((next) => setDate(next));
   // 前の日を見ているときは、Android の戻るでまず今日に戻す
   useBackToToday(pane !== 'today' || date === today, () => setDate(today));
   // ホームの体調のカードから、その日を指定して開いたとき

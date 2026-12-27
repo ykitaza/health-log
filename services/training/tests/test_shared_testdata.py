@@ -58,6 +58,8 @@ def test_自重の負荷量():
     weights = [(w["date"], w["weight_kg"]) for w in data["weights"]]
     for case in data["weight_on"]:
         assert bodyweight.weight_on(weights, case["date"]) == case["expected"], case["date"]
+    for case in data["bodyweight_weight_kg"]:
+        assert bodyweight.bodyweight_weight_kg(case["body_weight_kg"], case["ratio"]) == case["expected"], case
     rows = bodyweight.with_bodyweight([SetRow(**r) for r in data["rows"]], weights)
     today, e = data["today"], data["expected"]
     assert [r.bodyweight_load_kg for r in rows] == e["bodyweight_load_kg"]
@@ -69,7 +71,7 @@ def test_自重の負荷量():
     assert [asdict(w) for w in by_part] == e["weekly_volume_by_body_part"]["result"]
     for exercise_id, points in e["exercise_daily_series"].items():
         assert [asdict(p) for p in c.exercise_daily_series(rows, exercise_id)] == points
-    assert {k: asdict(v) for k, v in c.personal_bests(rows).items()} == e["personal_bests"]  # 自重の種目は推定1RM を出さない
+    assert {k: asdict(v) for k, v in c.personal_bests(rows).items()} == e["personal_bests"]  # 自重の種目も推定1RM・自己ベストが出る
     assert bodyweight.missing_bodyweight(rows) == e["missing_bodyweight"]
 
 

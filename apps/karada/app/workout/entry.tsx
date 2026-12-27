@@ -17,16 +17,18 @@ import type { Entry } from '@/db/repositories/workouts';
 import { useBusy } from '@/hooks/busy';
 import { useConfirmDiscard } from '@/hooks/confirmDiscard';
 import { useRepos } from '@/hooks/data';
-import { formatJpDate, todayKey } from '@/lib/date';
+import { useToday } from '@/hooks/today';
+import { bodyweightWeightKg, ratioOf, ratioToPct, weightOn } from '@/lib/bodyweight';
+import { formatJpDate } from '@/lib/date';
 import { big3Assignments, FORM_VIDEO_OPEN_FAILED, openFormVideo } from '@/lib/exercises';
 import { formatSetShort } from '@/lib/format';
 import { MEMO_MAX_LENGTH } from '@/lib/limits';
 import { onFeedback } from '@/lib/feedback';
 import { beatsBest, copyOf, draftFromSet, hasChanges, lastFilledSet, prepareSave, SetDraft, SetError } from '@/lib/sets';
-import { personalBests, PersonalBest } from '@/lib/training';
-import { kgToUnit, trimNumber } from '@/lib/units';
+import { effectiveWeightKg, personalBests, PersonalBest } from '@/lib/training';
+import { fmt1, kgToUnit, trimNumber } from '@/lib/units';
 import { touchRoom } from '@/lib/touch';
-import { colors, fonts, isHud, isStadium, placeholderColor, radius } from '@/theme';
+import { colors, fonts, isHud, isStadium, placeholderColor, radius, toneColors } from '@/theme';
 
 let keySeq = 0;
 const newKey = () => `k${++keySeq}`;
@@ -43,12 +45,15 @@ type Loaded = {
   settings: Settings;
   position: number; // その日の何種目目か
   big3: boolean; // BIG3 に割り当てた種目か
+  bodyWeightKg: number | null; // その日時点の直近体重（kg）
+  bodyweightRatio: number | null; // 回数だけの種目の割合（0〜1）。重量×回数は null
+  autoWeightKg: number | null; // 回数だけの種目の自動算出重量（kg。割合0・体重なしは null）
 };
 
 /** 記録の入力（セットを組む） */
 export default function EntryScreen() {
   const params = useLocalSearchParams<{ date?: string; exerciseId?: string; entryId?: string }>();
-  const today = todayKey();
+  const today = useToday();
   const date = params.date ?? today;
   const isToday = date === today;
   const isFuture = date > today;
@@ -75,21 +80,29 @@ export default function EntryScreen() {
       const entry = params.entryId ? await repos.workouts.getEntry(params.entryId) : null;
       const exerciseId = entry?.exerciseId ?? params.exerciseId;
       if (!exerciseId) return;
-      const [exercise, previous, rows, settings, day, all] = await Promise.all([
+      const [exercise, previous, rows, settings, day, all, dailyBody] = await Promise.all([
         repos.catalog.getExercise(exerciseId),
         repos.workouts.previousEntry(exerciseId, date),
         repos.workouts.allSetRows(),
         repos.settings.get(),
         repos.workouts.getDay(date),
         repos.catalog.listExercises({ includeHidden: true }),
+        repos.body.listDaily(),
       ]);
       if (!alive || !exercise) return;
       const position = entry ? day.findIndex((d) => d.id === entry.id) + 1 : day.length + 1;
       const big3 = Object.values(big3Assignments(all)).includes(exerciseId);
-      setLoaded({ exercise, entry, previous, best: personalBests(rows, date).get(exerciseId) ?? null, settings, position, big3 });
+      const bodyweightRatio = ratioOf(exercise);
+      const weights = bodyweightRatio != null ? dailyBody.flatMap((d) => (d.weightKg == null ? [] : [{ date: d.date, weightKg: d.weightKg }])) : [];
+      const bodyWeightKg = bodyweightRatio != null ? weightOn(weights, date) : null;
+      const autoWeightKg = bodyweightWeightKg(bodyWeightKg, bodyweightRatio);
+      setLoaded({
+        exercise, entry, previous, best: personalBests(rows, date).get(exerciseId) ?? null,
+        settings, position, big3, bodyWeightKg, bodyweightRatio, autoWeightKg,
+      });
       const unit = settings.weightUnit;
       const start = entry
-        ? entry.sets.map((s) => draftFromSet(s, unit, newKey()))
+        ? entry.sets.map((s) => draftFromSet(s, unit, newKey(), exercise.recordType))
         : Array.from({ length: settings.defaultSetCount }, blank);
       setDrafts(start);
       setInitial(start);
@@ -127,7 +140,7 @@ export default function EntryScreen() {
   const copyPrevious = () => {
     if (!previous) return;
     // 前回の値だけを写す（メモと完了は写さない）
-    setDrafts(previous.sets.map((s) => copyOf(draftFromSet(s, unit, ''), newKey(), true)));
+    setDrafts(previous.sets.map((s) => copyOf(draftFromSet(s, unit, '', exercise.recordType), newKey(), true)));
     setErrors(new Map());
   };
 
@@ -147,7 +160,7 @@ export default function EntryScreen() {
 
   const save = () => run(async (stayBusy) => {
     if (isFuture) return;
-    const { errors: errs, formError: message, sets } = prepareSave(drafts, exercise.recordType, unit);
+    const { errors: errs, formError: message, sets } = prepareSave(drafts, exercise.recordType, unit, loaded.autoWeightKg);
     setErrors(errs);
     if (errs.size > 0) setShakes((n) => n + 1);
     if (message) { setFormError(message); return; }
@@ -192,6 +205,11 @@ export default function EntryScreen() {
             </View>
           )}
           {formError && <ErrorText variant="bodyM" align="center">{formError}</ErrorText>}
+          {!isToday && !isFuture && (
+            <T variant="labelM" color={toneColors.caution.accent} align="center">
+              {entry ? `過去の日（${formatJpDate(date)}）の記録を上書きします` : `過去の日（${formatJpDate(date)}）に記録します`}
+            </T>
+          )}
           <Button label={saving ? '保存しています…' : saveLabel} icon="check" onPress={save} disabled={isFuture} busy={saving} />
         </>
       }
@@ -219,7 +237,7 @@ export default function EntryScreen() {
               <T variant="bodyM" color={colors.sub}>前回 {formatJpDate(previous.date)}</T>
               <Button label="前回をコピー" icon="copy" variant="text" small onPress={copyPrevious} style={{ paddingLeft: 12, paddingRight: 12, marginRight: -12 }} />
             </View>
-            <T variant="titleM" size={18}>{previous.sets.map((s) => formatSetShort(s.weightKg, s.reps, unit)).join(' ・ ')}</T>
+            <T variant="titleM" size={18}>{previous.sets.map((s) => formatSetShort(effectiveWeightKg(s), s.reps, unit)).join(' ・ ')}</T>
           </>
         ) : (
           <T variant="bodyM" color={colors.sub}>前回の記録はありません</T>
@@ -235,6 +253,17 @@ export default function EntryScreen() {
       </Card>
 
       <Card style={{ marginTop: 14, gap: 4 }}>
+        {!weighted && (
+          <View style={s.bodyweightBanner} testID="bodyweight-load-note">
+            <T variant="bodyS" color={colors.sub}>
+              {loaded.bodyweightRatio === 0
+                ? '体重に対する割合 0%（重量は記録しません）'
+                : loaded.bodyWeightKg != null && loaded.autoWeightKg != null
+                  ? `記録する重量 ${trimNumber(kgToUnit(loaded.autoWeightKg, unit))}${unit}（体重 ${fmt1(kgToUnit(loaded.bodyWeightKg, unit))}${unit} × ${ratioToPct(loaded.bodyweightRatio!)}%）`
+                  : '直近30日の体重の記録がないため、回数だけで記録します'}
+            </T>
+          </View>
+        )}
         <View style={s.headRow}>
           <T variant="labelM" color={colors.sub} style={{ width: 36 }} align="center" numberOfLines={1}>セット</T>
           {weighted && <T variant="labelM" color={colors.sub} style={{ flex: 1 }} align="center">重量（{unit}）</T>}
@@ -244,7 +273,7 @@ export default function EntryScreen() {
         {drafts.map((d, i) => {
           const err = errors.get(d.key);
           const ph = previous?.sets[i];
-          const newBest = beatsBest(d, best, exercise.recordType, unit);
+          const newBest = beatsBest(d, best, exercise.recordType, unit, loaded.autoWeightKg);
           return (
             <Animated.View key={d.key} entering={list.entering(i)} exiting={list.exiting} layout={list.layout} style={{ gap: 6, marginTop: 8 }}>
               <ColorFade on={d.done} from={colors.card} to={DONE_ROW} style={s.setRow}>
@@ -386,6 +415,7 @@ function NumberInput({ value, placeholder, onChange, error, shake = 0, decimal, 
 }
 
 const s = StyleSheet.create({
+  bodyweightBanner: { paddingVertical: 6, paddingHorizontal: 10, borderRadius: radius.s, backgroundColor: colors.input, marginBottom: 8 },
   headRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   setRow: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: radius.m, padding: 4, marginHorizontal: -4 },
   // 重量・回数の欄（M3 の outlined text field を詰めたもの。高さ 48、枠 3.7:1、選んでいる欄は緑の 2px、間違いは赤の 2px）

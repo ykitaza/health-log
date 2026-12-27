@@ -1,6 +1,6 @@
 import {
-  claimsSwipe, dragOffset, hintNudgeDx, pageDirection, releaseDirection, RUBBER_MAX_DX, rubberBand, showsSwipeHint, slideSign, SWIPE_CLAIM_DX,
-  SWIPE_HINT_MAX, swipeDirection, swipeHintText,
+  claimsSwipe, dragOffset, hintNudgeDx, isEdgeTouch, pageDirection, releaseDirection, RUBBER_MAX_DX, rubberBand, showsSwipeHint, slideSign, SWIPE_CLAIM_DX,
+  SWIPE_EDGE_GUARD_PX, SWIPE_HINT_MAX, swipeDirection, swipeHintText,
 } from '../swipe';
 
 describe('左右のスワイプ（食事・筋トレの日の移動）', () => {
@@ -50,6 +50,17 @@ describe('左右のスワイプ（食事・筋トレの日の移動）', () => {
     expect(rubber).toBeGreaterThan(-100);
     expect(rubber).toBeCloseTo(rubberBand(-100));
     expect(dragOffset(10, true)).toBe(0); // 指を戻して元の位置をまたいでも飛ばない
+  });
+
+  test('画面の左右の端からの操作は端スワイプとみなし、日の移動の誤爆を防ぐ', () => {
+    expect(isEdgeTouch(0, 412)).toBe(false); // 合成入力など x0 <= 0 は対象外
+    expect(isEdgeTouch(10, 412)).toBe(true);
+    expect(isEdgeTouch(SWIPE_EDGE_GUARD_PX - 1, 412)).toBe(true);
+    expect(isEdgeTouch(SWIPE_EDGE_GUARD_PX, 412)).toBe(false);
+    expect(isEdgeTouch(200, 412)).toBe(false);
+    expect(isEdgeTouch(412 - SWIPE_EDGE_GUARD_PX, 412)).toBe(false);
+    expect(isEdgeTouch(412 - SWIPE_EDGE_GUARD_PX + 1, 412)).toBe(true);
+    expect(isEdgeTouch(405, 412)).toBe(true);
   });
 
   test('日を変えたときの向き（日を選ぶ・今日に戻る）と、中身が出ていく向き', () => {

@@ -40,8 +40,8 @@ import { colors, isHud, isStadium, radius, space, stadiumRadius } from '@/theme'
  */
 export default function MealsScreen() {
   const [date, setDate] = useState(todayKey);
-  // 日をまたいだら、今日を見ていたなら新しい今日へ移す（前の日に記録を足さないように）
-  const today = useToday((next, prev) => setDate((d) => (d === prev ? next : d)));
+  // 日をまたいだら、過去の日を見ていた場合も含めて新しい今日へ移す（前の日に誤って記録を足さないように）
+  const today = useToday((next) => setDate(next));
   const [adding, setAdding] = useState<Slot | null>(null);
   // 上の切り替え：その日の「記録」と「推移」（週のまとめ。前の履歴／分析のタブの食事）
   const [pane, setPane] = useState<'day' | 'week'>('day');

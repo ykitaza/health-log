@@ -99,6 +99,14 @@ describe('日の達成', () => {
       sleep: null,
     });
     expect(a.training).toEqual({ volumeKg: 640 + 600 + 450 + 600 + 350, exercises: 4, personalBestExerciseIds: ['bench'] });
+    // 自重の種目（過去の bodyweightLoadKg フォールバックも含む）も前日より上なら自己ベストに入る
+    const bw = dailyAchievement({
+      date: '2026-11-10',
+      sets: [set('2026-11-01', 'pushup', null, 10, 45.5), set('2026-11-10', 'pushup', 45.5, 12)],
+      meal: { dayType: 'training', meals: [], total: { kcal: 0, protein_g: 0, fat_g: 0, carbs_g: 0 }, target: null },
+      sleep: null,
+    });
+    expect(bw.training.personalBestExerciseIds).toEqual(['pushup']);
     expect(a.meals).toEqual({ recorded: false, dayType: 'training', kcal: 0, proteinG: 0, kcalTarget: null, proteinTarget: null });
     expect(a.sleep).toEqual({ asleepMin: null, goalMin: 420, reached: false });
   });

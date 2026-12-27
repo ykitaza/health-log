@@ -245,9 +245,9 @@ test('記録があるときの推移', async ({ page }) => {
     await button(page, 'スクワット').click();
     await expect(see(page, '3か月の記録が2日以上になると、折れ線が出ます')).toBeVisible();
     await expect(cards(page)).toHaveCount(1);
-    // 回数だけの種目は総負荷量。体重の記録がないので値は出ず、推定1RM のタイルもない
+    // 回数だけの種目も推定1RM で見る。体重の記録がないので値は出ず、推定1RM のタイルもない
     await button(page, '懸垂').click();
-    await expect(see(page, '懸垂の総負荷量', { exact: true })).toBeVisible();
+    await expect(see(page, '懸垂の推定1RM', { exact: true })).toBeVisible();
     await expect(page.getByTestId('exercise-trend-empty').filter({ visible: true })).toBeVisible();
     await expect(trendDay(page, TODAY)).toContainText('10 回');
     await expect(trendDay(page, TODAY)).not.toContainText('推定1RM');

@@ -1,6 +1,6 @@
 import { toCsv } from '../csv';
 import { formatSetLong, formatSetShort, tonnes } from '../format';
-import { beatsBest, copyOf, hasChanges, lastFilledSet, SetDraft, toSetInputs, validateSets } from '../sets';
+import { beatsBest, copyOf, draftFromSet, hasChanges, isBlank, lastFilledSet, prepareSave, SetDraft, toSetInputs, validateSets } from '../sets';
 import { fmt1, kgToUnit, parseNumber, trimNumber, unitToKg } from '../units';
 
 test('数の読み取り', () => {
@@ -82,6 +82,24 @@ describe('セットの入力の確認', () => {
   test('上のセットを写す', () => {
     expect(copyOf({ ...d('a', '80', '8', 'メモ'), done: true, id: 'x' }, 'b')).toEqual(d('b', '80', '8'));
   });
+  test('回数だけの種目（自重）：自動重量を保存し、既存セットの保存済み重量は維持、コピーや新規はその日の重量を使う', () => {
+    // draftFromSet は reps_only の weight 文字列を空のまま保ち、空行判定（isBlank）や変更検知を壊さない
+    const saved = draftFromSet({ id: 's1', weightKg: 46.8, reps: 20, memo: '', done: true }, 'kg', 'k1', 'reps_only');
+    expect(saved).toEqual({ key: 'k1', id: 's1', weight: '', weightKg: 46.8, reps: '20', memo: '', done: true, warmup: false });
+    expect(isBlank({ ...saved, reps: '' })).toBe(true);
+    // 既存セット（id あり）は保存済み 46.8kg を維持、null だった既存セットは当日 45.5kg で補完、新規・コピーは当日 45.5kg
+    const legacy = draftFromSet({ id: 's2', weightKg: null, reps: 15, memo: '', done: true }, 'kg', 'k2', 'reps_only');
+    const copied = copyOf(saved, 'k3', true);
+    const added = d('k4', '', '12');
+    const res = prepareSave([saved, legacy, copied, added], 'reps_only', 'kg', 45.5);
+    expect(res.formError).toBeNull();
+    expect(res.sets.map((s) => [s.id, s.weightKg, s.reps])).toEqual([
+      ['s1', 46.8, 20],
+      ['s2', 45.5, 15],
+      [undefined, 45.5, 20],
+      [undefined, 45.5, 12],
+    ]);
+  });
 });
 
 test('CSV は必要なときだけ引用符で囲む', () => {
@@ -118,5 +136,14 @@ describe('自己ベストを超えたか（バッジを出す）', () => {
     expect(beatsBest(d('176', '8'), best, 'weight_reps', 'lb')).toBe(false); // 79.8kg
     // 80kg を lb で出すと 176.4。そのままなら 80kg（同じなので超えない）
     expect(beatsBest(d(trimNumber(kgToUnit(80, 'lb')), '8', 80), best, 'weight_reps', 'lb')).toBe(false);
+  });
+
+  test('回数だけの種目（自重）：算出重量があれば自己ベスト更新をリアルタイム判定する', () => {
+    const bwBest = { e1rm: 70 * (1 + 10 / 30) }; // 懸垂 70kg × 10 = 93.33
+    expect(beatsBest(d('', '11'), bwBest, 'reps_only', 'kg', 70)).toBe(true);
+    expect(beatsBest(d('', '10'), bwBest, 'reps_only', 'kg', 70)).toBe(false);
+    expect(beatsBest(d('', '11'), bwBest, 'reps_only', 'kg', null)).toBe(false);
+    // 既存セット（id あり・weightKg あり）はその保存済み重量で判定する
+    expect(beatsBest({ ...d('', '10', 72), id: 's1' }, bwBest, 'reps_only', 'kg', 68)).toBe(true);
   });
 });
