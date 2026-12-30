@@ -3,15 +3,15 @@
 // 色はミント 1 色の濃淡が主役。回復中は暖色・ケガは赤（回復マップと同じ）。光・ぼかし・グラデーションの飾りは使わない。
 // クラシック（Figma「ホーム（unslop 案）」）は、切り欠きをやめて細い枠と丸い角にし、見出しは日本語、小さなグラフは灰色にする（deco・lbl）
 import { router } from 'expo-router';
-import { ReactNode, useState } from 'react';
-import { Pressable, StyleSheet, View, ViewStyle } from 'react-native';
+import { ReactNode, useEffect, useRef, useState } from 'react';
+import { NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, ScrollViewInstance, StyleSheet, View, ViewStyle } from 'react-native';
 import Svg, { Circle, Path, Polyline, Text as SvgText } from 'react-native-svg';
-import { DateKey, formatJpDate, WEEKDAY_EN, WEEKDAY_JA, weekday } from '@/lib/date';
+import { DateKey, formatJpDate, MONTH_NAMES_EN, WEEKDAY_EN, WEEKDAY_JA, weekday } from '@/lib/date';
 import { BIG3_LABELS } from '@/lib/exercises';
 import { tonnes, formatSigned, isFlat } from '@/lib/format';
 import { formatHM } from '@/lib/health';
 import {
-  Big3Gauge, FuelGauge, LoadGauge, LogCell, logCellLabel, LogWeek, logWeekRange, SleepGauge,
+  Big3Gauge, FuelGauge, LoadGauge, LOG_WEEKS, LogCell, logCellLabel, LogWeek, logWeekRange, MonthSummary, SleepGauge, visibleLogMonth, weekMonthTag,
 } from '@/lib/homeHud';
 import { DAY_TYPE_LABELS, pfcPercents } from '@/lib/meals';
 import { INJURY_RED } from '@/lib/recoveryMap';
@@ -313,18 +313,120 @@ const CELL_BG = [hudColors.empty, hudColors.mint1, hudColors.mint2, hudColors.mi
 /** マスの上の文字の色。クラシックは墨の濃淡なので、1 段・2 段は墨、3 段（濃い墨）は紙の色 */
 const onCell = (level: number) => (isHud ? (level >= 2 ? colors.onAccent : colors.text) : level >= 3 ? colors.bg : colors.text);
 
+/** LOG の 1 行の高さ・行間・4 週ぶんの表示窓の高さ（dp） */
+const LOG_ROW_H = 44;
+const LOG_ROW_GAP = 4;
+const LOG_ROW_STEP = LOG_ROW_H + LOG_ROW_GAP;
+const LOG_CURRENT_PAD = 6;
+const LOG_VIEWPORT_H = LOG_ROW_H * LOG_WEEKS + LOG_ROW_GAP * (LOG_WEEKS - 1) + LOG_CURRENT_PAD;
+
 /**
- * LOG：直近 4 週の方眼（月曜始まり、今週がいちばん下）。塗りの濃さは負荷量（3 段）、右下に部位の頭文字、下線は食事の目標を達成、
- * 右上の点は体重を測った、左下の赤の三角はケガ、左上は日付。今日のマスは枠と、まだならおすすめの部位。
+ * LOG：週ごとの方眼（月曜始まり、今週がいちばん下）。記録が 4 週より前にあれば、4 週ぶんの高さの枠の中で
+ * 上へスクロールして過去の週も続けて見られる（上端に近づくとさらに過去の週を足す）。
+ * 塗りの濃さは負荷量（3 段）、右下に部位の頭文字、下線は食事の目標を達成、右上の点は体重を測った、
+ * 左下の赤の三角はケガ、左上は日付。今日のマスは枠と、まだならおすすめの部位。
  * マスを押すとその日を選ぶ（前のカレンダーと同じ。「記録する」と体調のカードがその日になる）
  */
-export function LogPanel({ weeks, month, selected, unit, onPressDay }: {
-  weeks: LogWeek[]; month: { month: string; monthJa: string; days: number; volumeKg: number } | null; selected: DateKey; unit: WeightUnit; onPressDay: (d: DateKey) => void;
+export function LogPanel({ weeks, month, monthFor, selected, unit, onPressDay, canLoadMore = false, onReachTop }: {
+  weeks: LogWeek[]; month: MonthSummary | null; monthFor?: (year: number, month: number) => MonthSummary;
+  selected: DateKey; unit: WeightUnit; onPressDay: (d: DateKey) => void; canLoadMore?: boolean; onReachTop?: () => void;
 }) {
+  const scrollable = weeks.length > LOG_WEEKS;
+  const maxTop = Math.max(0, weeks.length - LOG_WEEKS);
+  const [topIndex, setTopIndex] = useState(maxTop);
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const initializedRef = useRef(false);
+  const scrollYRef = useRef(0);
+  const prevHeightRef = useRef(0);
+  const pendingPrependRef = useRef(false);
+  const prevWeeksLenRef = useRef(weeks.length);
+
+  // 週が増えたら（上端読み込み完了）再トリガーのロックを解除する
+  useEffect(() => {
+    if (weeks.length !== prevWeeksLenRef.current) {
+      const added = weeks.length - prevWeeksLenRef.current;
+      prevWeeksLenRef.current = weeks.length;
+      pendingPrependRef.current = false;
+      if (added > 0 && initializedRef.current) {
+        setTopIndex((cur) => Math.min(Math.max(0, weeks.length - LOG_WEEKS), cur + added));
+      } else {
+        setTopIndex(Math.max(0, weeks.length - LOG_WEEKS));
+      }
+    }
+  }, [weeks.length]);
+
+  const clampedTop = scrollable ? Math.min(topIndex, maxTop) : 0;
+  const atLatest = !scrollable || clampedTop >= maxTop;
+  const visibleWeeks = scrollable ? weeks.slice(clampedTop, clampedTop + LOG_WEEKS) : weeks;
+  const focus = !atLatest ? visibleLogMonth(weeks, clampedTop) : null;
+  const shownMonth = focus && monthFor ? monthFor(focus.year, focus.month) : month;
+  const leftHud = focus
+    ? `LOG // ${MONTH_NAMES_EN[focus.month - 1].slice(0, 3).toUpperCase()} ${focus.year}`
+    : `LOG // ${logWeekRange(visibleWeeks.map((w) => w.label))}`;
+  const leftJa = focus ? `${focus.year}年${focus.month}月` : '直近4週';
+
+  const handleContentSizeChange = (_w: number, h: number) => {
+    if (!scrollable) return;
+    if (!initializedRef.current) {
+      initializedRef.current = true;
+      prevHeightRef.current = h;
+      const bottomY = Math.max(0, h - LOG_VIEWPORT_H);
+      scrollYRef.current = bottomY;
+      scrollRef.current?.scrollTo({ y: bottomY, animated: false });
+      setTopIndex(maxTop);
+      return;
+    }
+    const delta = h - prevHeightRef.current;
+    prevHeightRef.current = h;
+    if (delta > 0) {
+      const nextY = scrollYRef.current + delta;
+      scrollYRef.current = nextY;
+      scrollRef.current?.scrollTo({ y: nextY, animated: false });
+    }
+  };
+
+  const handleScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
+    const y = Math.max(0, contentOffset.y);
+    scrollYRef.current = y;
+    const maxY = Math.max(0, contentSize.height - layoutMeasurement.height);
+    // 下端に十分近ければ最新 4 週扱い（currentRow の padding 分のわずかな誤差を吸収）
+    const nextTop = maxY - y <= 8 ? maxTop : Math.min(maxTop, Math.max(0, Math.round(y / LOG_ROW_STEP)));
+    setTopIndex((cur) => (cur === nextTop ? cur : nextTop));
+    if (y <= LOG_ROW_STEP * 1.5 && canLoadMore && onReachTop && !pendingPrependRef.current) {
+      pendingPrependRef.current = true;
+      onReachTop();
+    }
+  };
+
+  const jumpToLatest = () => {
+    scrollRef.current?.scrollToEnd({ animated: true });
+    setTopIndex(maxTop);
+  };
+
+  const renderWeek = (w: LogWeek, i: number) => {
+    const tag = !w.label ? weekMonthTag(w, i) : null;
+    const labelEn = w.label || tag?.en || '';
+    const labelJa = w.label ? weekLabelJa(w.label) : tag?.ja || '';
+    return (
+      <View key={w.cells[0].date} style={[s.logRow, w.current && s.currentRow]} testID={w.current ? 'log-current-week' : undefined}>
+        {w.current && <Brackets color={colors.accent} size={8} />}
+        <View style={s.weekLabel}>
+          {deco.enLabels
+            ? <Mono size={EN} color={w.current ? colors.accent : colors.sub}>{labelEn}</Mono>
+            : <T size={11} bold={w.current || tag != null} color={w.current ? colors.text : colors.sub} numberOfLines={1}>{labelJa}</T>}
+        </View>
+        {w.cells.map((c) => (
+          <LogDay key={c.date} c={c} selected={c.date === selected} unit={unit} showMonth={scrollable} onPress={() => onPressDay(c.date)} />
+        ))}
+      </View>
+    );
+  };
+
   return (
     <Panel testID="home-log" style={isHud ? { paddingHorizontal: space.m } : undefined}>
-      <Head left={`LOG // ${logWeekRange(weeks.map((w) => w.label))}`} ja="直近4週" strong
-        right={month ? lbl(`${month.month}  ${month.days}D · ${tonnes(month.volumeKg, unit)}${unit === 'kg' ? 'T' : 'K LB'}`, `${month.monthJa} 筋トレ ${month.days}日 · ${tonnes(month.volumeKg, unit)} ${unit === 'kg' ? 't' : 'k lb'}`) : null} />
+      <Head left={leftHud} ja={leftJa} strong
+        right={shownMonth ? lbl(`${shownMonth.month}  ${shownMonth.days}D · ${tonnes(shownMonth.volumeKg, unit)}${unit === 'kg' ? 'T' : 'K LB'}`, `${shownMonth.monthJa} 筋トレ ${shownMonth.days}日 · ${tonnes(shownMonth.volumeKg, unit)} ${unit === 'kg' ? 't' : 'k lb'}`) : null} />
       <View style={[s.logRow, { marginTop: space.xs }]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
         <View style={s.weekLabel} />
         {(weeks[0]?.cells ?? []).map((c) => (
@@ -333,19 +435,31 @@ export function LogPanel({ weeks, month, selected, unit, onPressDay }: {
           </View>
         ))}
       </View>
-      <View style={{ gap: 4 }}>
-        {weeks.map((w) => (
-          <View key={w.cells[0].date} style={[s.logRow, w.current && s.currentRow]} testID={w.current ? 'log-current-week' : undefined}>
-            {w.current && <Brackets color={colors.accent} size={8} />}
-            <View style={s.weekLabel}>
-              {deco.enLabels
-                ? <Mono size={EN} color={w.current ? colors.accent : colors.sub}>{w.label}</Mono>
-                : <T size={11} bold={w.current} color={w.current ? colors.text : colors.sub}>{weekLabelJa(w.label)}</T>}
-            </View>
-            {w.cells.map((c) => <LogDay key={c.date} c={c} selected={c.date === selected} unit={unit} onPress={() => onPressDay(c.date)} />)}
-          </View>
-        ))}
-      </View>
+      {scrollable ? (
+        <ScrollView
+          ref={scrollRef}
+          nestedScrollEnabled
+          showsVerticalScrollIndicator
+          decelerationRate="fast"
+          scrollEventThrottle={16}
+          onScroll={handleScroll}
+          onContentSizeChange={handleContentSizeChange}
+          style={s.logScroll}
+          contentContainerStyle={s.logScrollContent}
+          testID="home-log-scroll"
+        >
+          {weeks.map(renderWeek)}
+        </ScrollView>
+      ) : (
+        <View style={{ gap: LOG_ROW_GAP }}>{weeks.map(renderWeek)}</View>
+      )}
+      {!atLatest && (
+        <View style={s.logFoot}>
+          <Pressable accessibilityRole="button" onPress={jumpToLatest} style={s.logJump} testID="log-jump-latest">
+            <T variant="labelM" color={colors.accent}>今週に戻る</T>
+          </Pressable>
+        </View>
+      )}
     </Panel>
   );
 }
@@ -353,9 +467,10 @@ export function LogPanel({ weeks, month, selected, unit, onPressDay }: {
 /** クラシックの週の名前：「W2」→「2週」 */
 const weekLabelJa = (label: string) => (label.startsWith('W') ? `${label.slice(1)}週` : label);
 
-function LogDay({ c, selected, unit, onPress }: { c: LogCell; selected: boolean; unit: WeightUnit; onPress: () => void }) {
+function LogDay({ c, selected, unit, showMonth, onPress }: { c: LogCell; selected: boolean; unit: WeightUnit; showMonth?: boolean; onPress: () => void }) {
   const fg = onCell(c.level);
   const label = logCellLabel(c, formatJpDate(c.date), `${tonnes(c.volumeKg, unit)}${unit === 'kg' ? 'トン' : '千ポンド'}`);
+  const dayText = showMonth && c.day === 1 ? `${Number(c.date.slice(5, 7))}/1` : String(c.day);
   return (
     <Pressable
       testID={`log-${c.date}`} accessibilityRole="button" accessibilityLabel={label}
@@ -365,7 +480,7 @@ function LogDay({ c, selected, unit, onPress }: { c: LogCell; selected: boolean;
         c.future && s.cellFuture, c.today && s.cellToday, selected && !c.today && s.cellSelected, pressed && { opacity: 0.7 },
       ]}
     >
-      <T num size={11} color={c.future ? colors.disabled : fg} style={s.cellDay}>{String(c.day)}</T>
+      <T num size={11} color={c.future ? colors.disabled : fg} style={s.cellDay}>{dayText}</T>
       {c.weighed && <View style={[s.weighDot, { backgroundColor: fg }]} testID={`log-weighed-${c.date}`} />}
       {c.initial && (
         <T bold size={11} color={c.suggested ? colors.accent : fg} style={s.cellPart} testID={c.suggested ? 'log-suggest' : undefined}>{c.initial}</T>
@@ -470,9 +585,13 @@ const s = StyleSheet.create({
   goal: { position: 'absolute', left: 0, right: 0, borderTopWidth: 1, borderStyle: 'dashed', borderColor: colors.text, opacity: 0.6 },
   letters: { flexDirection: 'row', gap: 3, marginTop: 2 },
   letterCell: { flex: 1, alignItems: 'center' },
-  logRow: { flexDirection: 'row', gap: 4, alignItems: 'center' },
+  logRow: { flexDirection: 'row', gap: LOG_ROW_GAP, alignItems: 'center' },
   currentRow: { marginHorizontal: -6, paddingHorizontal: 6, paddingVertical: 3 },
-  weekLabel: { width: 22 },
+  logScroll: { height: LOG_VIEWPORT_H, marginHorizontal: -6 },
+  logScrollContent: { gap: LOG_ROW_GAP, paddingHorizontal: 6 },
+  logFoot: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: space.xs },
+  logJump: { paddingVertical: space.xs, paddingHorizontal: space.s },
+  weekLabel: { width: 26 },
   logHead: { flex: 1, alignItems: 'center' },
   cell: { flex: 1, height: 44, borderRadius: isHud ? 2 : 6, overflow: 'hidden' },
   cellFuture: { borderWidth: 1, borderColor: colors.line },

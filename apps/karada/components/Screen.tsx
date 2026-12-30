@@ -77,6 +77,7 @@ function PullToSyncScroll({ children, contentContainerStyle, fab, markTop }: { c
     <View style={{ flex: 1 }}>
       <ScrollView
         ref={scroll}
+        nestedScrollEnabled
         contentContainerStyle={contentContainerStyle}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
