@@ -11,7 +11,7 @@ dependencies = [
 
 # MCP のツール（reports.presentation.mcp_tools）を使うときだけ要る。アプリ用の API（services/app_api）は入れない
 [project.optional-dependencies]
-mcp = ["mcp>=2.3.0"]
+mcp = ["mcp>=2.4.1"]
 
 # 組み立ての場所（services/mcp・services/app_api）から path の依存で使うので、パッケージとして作れるようにする
 [build-system]
@@ -30,6 +30,6 @@ testpaths = ["tests"]
 
 [dependency-groups]
 dev = [
-    "mcp>=2.3.0",
+    "mcp>=2.4.1",
     "pytest>=9.1.1",
 ]

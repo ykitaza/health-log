@@ -21,7 +21,7 @@ testpaths = ["tests"]
 
 [dependency-groups]
 dev = [
-    "boto3>=1.44.19",
+    "boto3>=1.45.10",
     "moto>=5.2.7",
     "pytest>=9.1.1",
 ]
