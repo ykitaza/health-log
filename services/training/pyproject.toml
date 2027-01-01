@@ -11,7 +11,7 @@ dependencies = [
 
 # MCP のツール（training.presentation.mcp_tools）を使うときだけ要る。アプリ用の API（services/app_api）は入れない
 [project.optional-dependencies]
-mcp = ["mcp>=2.3.0"]
+mcp = ["mcp>=2.4.1"]
 
 # アプリ用の API の組み立て（services/app_api）から path の依存で使うので、パッケージとして作れるようにする。
 # 食事（meals）と同じく、層は training の下に入れる（組み立ての場所で、ほかのコンテキストの層とぶつからないように）
@@ -31,6 +31,6 @@ testpaths = ["tests"]
 
 [dependency-groups]
 dev = [
-    "mcp>=2.3.0",
+    "mcp>=2.4.1",
     "pytest>=9.1.1",
 ]
